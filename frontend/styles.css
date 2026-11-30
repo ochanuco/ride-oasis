@@ -359,14 +359,6 @@ input[type="search"]::-webkit-search-cancel-button {
   cursor: pointer;
 }
 
-.manual-instructions {
-  flex: 1;
-  margin: 0;
-  font-size: 13px;
-  color: var(--c-ink-muted);
-  line-height: 1.4;
-}
-
 .distance-strip {
   display: grid;
   grid-template-columns: 1fr;

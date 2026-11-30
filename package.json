@@ -23,9 +23,7 @@
     "cf:migrate:remote": "wrangler d1 migrations apply rideoasis-supply-points --remote",
     "cf:migrate:local": "wrangler d1 migrations apply rideoasis-supply-points --local",
     "cf:seed:remote": "wrangler d1 execute rideoasis-supply-points --file=cloudflare/seed.sql --remote",
-    "cf:seed:local": "wrangler d1 execute rideoasis-supply-points --file=cloudflare/seed.sql --local",
-    "cycling:ch-tile-split": "node --max-old-space-size=12288 scripts/cycling_ch_tile_split.js",
-    "wasm:fetch": "node scripts/fetch_wasm.mjs"
+    "cf:seed:local": "wrangler d1 execute rideoasis-supply-points --file=cloudflare/seed.sql --local"
   },
   "engines": {
     "node": ">=24"
@@ -45,7 +43,6 @@
   "homepage": "https://github.com/ochanuco/ride-oasis#readme",
   "devDependencies": {
     "@playwright/test": "^1.58.2",
-    "osm-pbf-parser-node": "^1.1.4",
     "playwright": "^1.58.2",
     "wrangler": "^4.151.0"
   },

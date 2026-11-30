@@ -25,7 +25,7 @@ description: ride-oasis の Dataform 定義を追加/更新するときに使用
 - `supply_point_id = CONCAT(chain, ':', store_id)` を一意キーにする
 - `updated_at` は Dataform の生成日時または upstream の最新日時
 - `point_level` の閾値は運用開始後に可変とする
-- Dataform 内で外部 I/O や npm 実行は行わない（住所正規化は Cloud Run 側）
+- Dataform 内で外部 I/O や npm 実行は行わない（住所正規化はローカルのスクリプト側）
 
 ## テーブル要件
 

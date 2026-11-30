@@ -28,10 +28,6 @@
             <input type="radio" name="source-mode" value="current" />
             <span>現在地</span>
           </label>
-          <label class="mode-chip">
-            <input type="radio" name="source-mode" value="manual" />
-            <span>手動2点</span>
-          </label>
         </div>
 
         <div class="mode-context">
@@ -60,11 +56,6 @@
               <input id="follow-toggle" type="checkbox" />
               <span>追従モード (走行中の自動更新)</span>
             </label>
-          </div>
-
-          <div class="ctx-panel" id="manual-panel">
-            <p class="manual-instructions" id="manual-instructions">地図をタップして 出発地 → 目的地 を指定</p>
-            <button id="manual-reset" type="button" class="secondary-action">リセット</button>
           </div>
         </div>
 
@@ -171,9 +162,6 @@
       window.RIDEOASIS_API_BASE = window.RIDEOASIS_API_BASE || "/api";
     </script>
     <script src="https://cdn.jsdelivr.net/npm/ol@10.9.0/dist/ol.js"></script>
-    <!-- Rust WASM (route_distances) を非同期初期化して window.RouterWasm に公開。
-         app.js は window.RouterWasm の有無で WASM/JS をオプトイン切替する。 -->
-    <script type="module" src="./wasm_bootstrap.mjs"></script>
     <script src="./route_math.js"></script>
     <script src="./gpx.js"></script>
     <script src="./fit.js"></script>

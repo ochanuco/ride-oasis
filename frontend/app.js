@@ -13,8 +13,6 @@ const elements = {
   useCurrentLocation: document.getElementById('use-current-location'),
   gpxPanel: document.getElementById('gpx-panel'),
   currentLocationPanel: document.getElementById('current-location-panel'),
-  manualPanel: document.getElementById('manual-panel'),
-  manualReset: document.getElementById('manual-reset'),
   gpxFileName: document.getElementById('gpx-file-name'),
   routePointCount: document.getElementById('route-point-count'),
   distanceThreshold: document.getElementById('distance-threshold'),
@@ -62,33 +60,11 @@ const endpointSource = new ol.source.Vector();
 const currentLocationSource = new ol.source.Vector();
 const coursePointSource = new ol.source.Vector();
 
-// Route line style: feature の segmentState で色切替。
-//   computed (CH 成功) → 青 (既存色)
-//   gray (>25km、計算不可)→ 灰色、破線で「計算不可」可視化
-//   pending (計算中)     → 薄青、破線
-//   error (API 失敗)     → 赤、破線
-// segmentState 未指定の feature (GPX 取り込みルート等) は青で従来通り。
-const ROUTE_STYLES = {
-  computed: new ol.style.Style({
-    stroke: new ol.style.Stroke({ color: '#225ea8', width: 4 })
-  }),
-  pending: new ol.style.Style({
-    stroke: new ol.style.Stroke({ color: '#7aa8d4', width: 3, lineDash: [6, 4] })
-  }),
-  gray: new ol.style.Style({
-    stroke: new ol.style.Stroke({ color: '#8a8a8a', width: 3, lineDash: [10, 6] })
-  }),
-  error: new ol.style.Style({
-    stroke: new ol.style.Stroke({ color: '#c0392b', width: 3, lineDash: [6, 4] })
-  })
-};
 const routeLayer = new ol.layer.Vector({
   source: routeSource,
-  style(feature) {
-    const state = feature.get('segmentState');
-    if (state && ROUTE_STYLES[state]) return ROUTE_STYLES[state];
-    return ROUTE_STYLES.computed;
-  }
+  style: new ol.style.Style({
+    stroke: new ol.style.Stroke({ color: '#225ea8', width: 4 })
+  })
 });
 
 const pointLayer = new ol.layer.Vector({
@@ -113,17 +89,6 @@ const endpointLayer = new ol.layer.Vector({
   source: endpointSource,
   style(feature) {
     const kind = feature.get('kind');
-    // intermediate waypoint = PR #90 で導入。灰色直線セグメントを分割
-    // するためにユーザがクリックして挿入する点。小さめ円で目立たせず。
-    if (kind === 'intermediate') {
-      return new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: 6,
-          fill: new ol.style.Fill({ color: '#f4a020' }),
-          stroke: new ol.style.Stroke({ color: '#fff', width: 1.5 })
-        })
-      });
-    }
     const fill = kind === 'start' ? '#0b8f3f' : '#c62f2f';
     const points = kind === 'start' ? 3 : 4;
     const angle = kind === 'start' ? Math.PI / 2 : Math.PI / 4;
@@ -226,25 +191,12 @@ let coursePointChartDotsCache = {
   disabledTypes: null,
   dots: []
 };
-// manualPoints: 多 waypoint 対応 (N-array、最低 0、最大は実用上 10 程度)
-// 旧 max-2 仕様を拡張。waypoints[0] = start、waypoints[N-1] = goal、
-// 中間は intermediate (PR #90 で導入、灰色直線セグメントの分割用)
-let manualPoints = [];
-// 隣接 waypoint 対の状態。len = manualPoints.length - 1
-//   state: 'pending' (未計算) / 'computed' (CH 成功・blue) /
-//          'gray' (直線距離 > 25km・灰色) / 'error' (API 失敗)
-//   coords: state=computed の時のみ [[lon,lat]...]、それ以外は null
-const MAX_MANUAL_STRAIGHT_KM = 25;
-let manualSegments = [];
 let cachedCoursePoints = [];
 let disabledCoursePointTypes = new Set();
 let currentRwgId = null;
 let pendingCptypesFilter = null;
 let allMatchedPoints = [];
 let filteredPoints = [];
-let lastCandidates = null;
-let lastRouteSnapshot = null;
-let wasmReadyHandlerInstalled = false;
 let activeSupplyPointId = null;
 let activePopupKind = null;
 let activeCoursePointType = null;
@@ -310,18 +262,14 @@ function syncSourceModeUi() {
   const mode = selectedSourceMode();
   elements.gpxFile.disabled = mode !== 'gpx';
   elements.useCurrentLocation.disabled = mode !== 'current';
-  elements.manualReset.disabled = mode !== 'manual';
   elements.gpxPanel.classList.toggle('inactive', mode !== 'gpx');
   elements.currentLocationPanel.classList.toggle('inactive', mode !== 'current');
-  elements.manualPanel.classList.toggle('inactive', mode !== 'manual');
 }
 
 /** Resets visible and cached result points before a new search. */
 function resetResults() {
   allMatchedPoints = [];
   filteredPoints = [];
-  lastCandidates = null;
-  lastRouteSnapshot = null;
   featureIndex.clear();
   pointSource.clear();
   buildPointList([]);
@@ -696,128 +644,6 @@ function renderRoute(feature) {
     goal.set('kind', 'goal');
     endpointSource.addFeatures([start, goal]);
   }
-}
-
-/** Renders manual-mode endpoints and per-segment LineStrings (multi-waypoint). */
-function renderManualPoints() {
-  clearRouteVisualSources();
-
-  if (manualPoints.length === 0) return;
-
-  // Endpoints: start (0) / goal (N-1) / intermediate (1..N-2)
-  for (let i = 0; i < manualPoints.length; i += 1) {
-    const f = new ol.Feature({
-      geometry: new ol.geom.Point(ol.proj.fromLonLat(manualPoints[i]))
-    });
-    if (i === 0) f.set('kind', 'start');
-    else if (i === manualPoints.length - 1) f.set('kind', 'goal');
-    else f.set('kind', 'intermediate');
-    f.set('waypointIndex', i);
-    endpointSource.addFeature(f);
-  }
-
-  // Segments: state per pair (computed=blue / gray=灰色直線 / pending / error)
-  for (let i = 0; i < manualSegments.length; i += 1) {
-    const seg = manualSegments[i];
-    let coordsLL;
-    if (seg.state === 'computed' && Array.isArray(seg.coords) && seg.coords.length >= 2) {
-      coordsLL = seg.coords;
-    } else {
-      // gray / pending / error は直線で繋ぐ
-      coordsLL = [manualPoints[i], manualPoints[i + 1]];
-    }
-    const line = new ol.Feature({
-      geometry: new ol.geom.LineString(coordsLL.map((c) => ol.proj.fromLonLat(c)))
-    });
-    line.set('kind', 'manual-segment');
-    line.set('segmentIndex', i);
-    line.set('segmentState', seg.state);
-    routeSource.addFeature(line);
-  }
-}
-
-// 直線距離 (km) を返す。RouteMath.pointToPointDistanceMeters を再利用。
-function straightLineKm(a, b) {
-  return window.RouteMath.pointToPointDistanceMeters(a, b) / 1000;
-}
-
-// segments を waypoints から再生成。**差分更新**: 両端 lonlat が変化して
-// いない segment は旧 state/coords を流用して computed の API 再取得を回避
-// (CodeRabbit PR #90 指摘)。これで waypoint 1 点の drag/insert/delete でも
-// 影響範囲外の segments は無傷で残り、操作レスポンスが劇的に良くなる。
-function rebuildSegmentsFromWaypoints() {
-  const oldByKey = new Map();
-  for (const seg of manualSegments) {
-    if (Array.isArray(seg.from) && Array.isArray(seg.to)) {
-      oldByKey.set(`${seg.from[0]},${seg.from[1]}|${seg.to[0]},${seg.to[1]}`, seg);
-    }
-  }
-  const next = [];
-  for (let i = 0; i < manualPoints.length - 1; i += 1) {
-    const from = manualPoints[i];
-    const to = manualPoints[i + 1];
-    const key = `${from[0]},${from[1]}|${to[0]},${to[1]}`;
-    const reused = oldByKey.get(key);
-    if (reused) {
-      // 旧 state/coords をそのまま流用 (両端変化なし = 内容変化なし)
-      next.push({ ...reused, from, to });
-    } else {
-      const dKm = straightLineKm(from, to);
-      next.push({
-        state: dKm > MAX_MANUAL_STRAIGHT_KM ? 'gray' : 'pending',
-        coords: null,
-        dKm,
-        from,
-        to
-      });
-    }
-  }
-  manualSegments = next;
-}
-
-// 指定 index の segments を CH 計算 (pending → computed/gray/error)。
-// 並列 fetch。load token を引数で受け取り、stale request を破棄。
-async function computeManualSegments(indices, loadToken) {
-  const tasks = indices.map(async (i) => {
-    if (i < 0 || i >= manualSegments.length) return;
-    const seg = manualSegments[i];
-    if (seg.state !== 'pending') return; // gray は計算しない
-    const from = manualPoints[i];
-    const to = manualPoints[i + 1];
-    const routed = await fetchCyclingRoute(from, to, loadToken);
-    if (loadToken !== latestRouteLoadToken) return;
-    if (routed && Array.isArray(routed.coordinates) && routed.coordinates.length >= 2) {
-      seg.state = 'computed';
-      seg.coords = routed.coordinates;
-    } else if (routed && routed.error === 'too_far') {
-      // worker が too_far 返した = 25km 超。直線距離計算が緩かったケース
-      seg.state = 'gray';
-      seg.coords = null;
-    } else {
-      seg.state = 'error';
-      seg.coords = null;
-    }
-  });
-  await Promise.all(tasks);
-}
-
-// computed segments の coords を順に concat して 1 本の routeCoordinates に。
-// gray segments は直線 2 点で繋ぐ (UI から見ると "繋がってる" 風)。
-function flattenManualRoute() {
-  const out = [];
-  for (let i = 0; i < manualSegments.length; i += 1) {
-    const seg = manualSegments[i];
-    const coords = seg.state === 'computed' && Array.isArray(seg.coords)
-      ? seg.coords
-      : [manualPoints[i], manualPoints[i + 1]];
-    if (i === 0) {
-      out.push(...coords);
-    } else {
-      // 前 segment の終端と今 segment の起点は重複なので 1 個飛ばし
-      out.push(...coords.slice(1));
-    }
-  }
-  return out;
 }
 
 /** Renders a single current-location marker instead of a route line. */
@@ -1760,44 +1586,9 @@ function expandedBboxForQuery(routeSnapshot, distanceMeters) {
   return window.RouteMath.quantizeBbox(padded, SUPPLY_POINTS_BBOX_GRID_DEG);
 }
 
-// ルートを query param に乗せる時の Douglas-Peucker 許容ズレ (m)。
-// 100m なら ブルベ規模の 5000 vertices route が ~200-500 vertex に圧縮
-// (約 22B/vertex × 500 = 11KB → 大半は URL 8KB 制限超なので server 側で
-// 拒否されたら client filter にフォールバック)。
-const ROUTE_PARAM_SIMPLIFY_M = 100;
-// Server side のリクエスト URL 上限 (8KB) を超えそうな場合は route 送信を
-// 諦めて bbox-only にフォールバック。安全マージンで 7000B。
-const ROUTE_PARAM_MAX_BYTES = 7000;
-
-/**
- * 送信用 route param 文字列を作る。ルートが大きすぎる場合は null を返して
- * route param を付けない (bbox-only フォールバック)。
- */
-function buildRouteQueryParam(routeSnapshot) {
-  if (!Array.isArray(routeSnapshot) || routeSnapshot.length < 2) return null;
-  const simplified = window.RouteMath.simplifyDouglasPeucker(
-    routeSnapshot,
-    ROUTE_PARAM_SIMPLIFY_M
-  );
-  // lon,lat;lon,lat;... 形式。小数 6 桁 (約 0.1m 精度) で encode。
-  const parts = simplified.map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`);
-  const joined = parts.join(';');
-  // URLSearchParams で送ると `,` → `%2C` / `;` → `%3B` に展開され実バイト数が
-  // 大幅に膨らむ。生文字列長で判定すると 7KB 上限を素通りして 21KB 級まで
-  // 行ってしまうので、URLSearchParams で実 encode した byte 長で guard する
-  // (CodeRabbit PR #89 指摘)。
-  const encodedRoute = new URLSearchParams({ route: joined }).toString();
-  const encodedBytes = new TextEncoder().encode(encodedRoute).length;
-  if (encodedBytes > ROUTE_PARAM_MAX_BYTES) return null;
-  return joined;
-}
-
 /** Loads candidate supply points from the local API for the current filters. */
 async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
   const bbox = expandedBboxForQuery(routeSnapshot, distanceMeters);
-  // server side で route filter してくれるなら client は受信量が激減する。
-  // route param が大きすぎて URL 上限を超えそうなら null = bbox-only に。
-  const routeParam = buildRouteQueryParam(routeSnapshot);
   const features = [];
   const seenIds = new Set();
   let offset = 0;
@@ -1806,14 +1597,6 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
     const params = new URLSearchParams();
     if (bbox) {
       params.set('bbox', bbox.join(','));
-    }
-    if (routeParam) {
-      params.set('route', routeParam);
-      // 初回は wide threshold (3000m か user 設定値) で server filter。
-      // slider 操作で更に絞る時は client WASM 側で route_distance_m 再 filter
-      // するので、ここでは生成的に粗く取って渡す。
-      const initialThreshold = Math.max(distanceMeters, 1000);
-      params.set('route_distance_m', String(Math.ceil(initialThreshold)));
     }
     params.set('min_point_level', String(DEFAULT_MIN_POINT_LEVEL));
     params.set('limit', String(API_PAGE_LIMIT));
@@ -1831,9 +1614,8 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
         features.push(feature);
       }
     }
-    // page.raw_count = D1 query が返した filter 前の件数。route filter で
-    // 0 件残りでも raw_count == LIMIT なら次ページ存在の可能性あり。
-    // 後方互換: raw_count 無いなら従来通り features.length で判断。
+    // page.raw_count = D1 query が返した件数 (重複除外前)。
+    // 後方互換: raw_count 無いなら features.length で判断。
     const rawCount = Number.isFinite(page.raw_count) ? page.raw_count : page.features.length;
     if (rawCount < API_PAGE_LIMIT) {
       break;
@@ -1847,62 +1629,11 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
   };
 }
 
-/** Applies the browser-side point-to-route distance filter.
- *
- * 高速化: window.RouterWasm.routeDistances が ready なら Rust WASM で
- * batch 計算 (5-10x 速い)。failed/older browser では従来の JS loop に
- * フォールバック。
- */
+/** Applies the browser-side point-to-route distance filter. */
 function filterMatchedPoints(featureCollection, routeSnapshot, distanceMeters) {
   const features = featureCollection.features;
   const origin = routeSnapshot[0] || null;
 
-  // WASM fast path: 全 shop の距離を 1 回の WASM 呼び出しで batch 計算。
-  // 実行時例外も try/catch で握って JS path に逃がす (CodeRabbit PR #89 指摘)。
-  if (
-    features.length > 0 &&
-    routeSnapshot.length >= 2 &&
-    window.RouterWasm && window.RouterWasm.routeDistances
-  ) {
-    try {
-      // flatten route: [[lon, lat], ...] → Float64Array [lon0, lat0, lon1, lat1, ...]
-      const routeFlat = new Float64Array(routeSnapshot.length * 2);
-      for (let i = 0; i < routeSnapshot.length; i += 1) {
-        routeFlat[i * 2] = routeSnapshot[i][0];
-        routeFlat[i * 2 + 1] = routeSnapshot[i][1];
-      }
-      const shopFlat = new Float64Array(features.length * 2);
-      for (let i = 0; i < features.length; i += 1) {
-        const c = features[i].geometry.coordinates;
-        shopFlat[i * 2] = c[0];
-        shopFlat[i * 2 + 1] = c[1];
-      }
-      const dists = window.RouterWasm.routeDistances(routeFlat, shopFlat);
-      if (!dists || dists.length !== features.length) {
-        throw new Error(`route_distances length mismatch: features=${features.length} dists=${dists?.length}`);
-      }
-      const out = [];
-      for (let i = 0; i < features.length; i += 1) {
-        const d = dists[i];
-        if (d <= distanceMeters) {
-          out.push({
-            ...features[i],
-            properties: {
-              ...features[i].properties,
-              route_distance_m: d
-            }
-          });
-        }
-      }
-      out.sort((a, b) => a.properties.route_distance_m - b.properties.route_distance_m);
-      return out;
-    } catch (err) {
-      console.warn('[RouterWasm] routeDistances failed; falling back to JS', err);
-      // fall through to JS path
-    }
-  }
-
-  // JS fallback (routeSnapshot 1 点 or WASM 未初期化)
   return features
     .map((feature) => {
       const distance = routeSnapshot.length >= 2
@@ -1974,34 +1705,8 @@ async function refreshMap(routeSnapshot = [...routeCoordinates]) {
     const candidates = await fetchCandidatePoints(routeSnapshot, distanceMeters);
     if (refreshToken !== latestRefreshToken) return;
 
-    // Race condition 回避: WASM が後から準備完了した場合に再フィルタできるよう保存。
-    lastCandidates = candidates;
-    lastRouteSnapshot = routeSnapshot;
-
     allMatchedPoints = filterMatchedPoints(candidates, routeSnapshot, distanceMeters);
     if (refreshToken !== latestRefreshToken) return;
-
-    // WASM が使用されなかった場合、準備完了時に再フィルタするハンドラを一度だけ登録。
-    if (
-      !wasmReadyHandlerInstalled &&
-      routeSnapshot.length >= 2 &&
-      window.RouterWasmReady &&
-      !window.RouterWasm
-    ) {
-      wasmReadyHandlerInstalled = true;
-      window.RouterWasmReady.then((wasmAvailable) => {
-        if (!wasmAvailable || !window.RouterWasm) return;
-        // WASM が利用可能になったので、最新の candidates を WASM で再フィルタ。
-        if (lastCandidates && lastRouteSnapshot && lastRouteSnapshot.length >= 2) {
-          console.log('[RouterWasm] re-filtering with WASM after late initialization');
-          const distanceMeters = selectedDistanceMeters();
-          allMatchedPoints = filterMatchedPoints(lastCandidates, lastRouteSnapshot, distanceMeters);
-          applyResultFilters();
-        }
-      }).catch((err) => {
-        console.warn('[RouterWasm] readiness check failed:', err);
-      });
-    }
 
     applyResultFilters();
   } catch (error) {
@@ -2049,7 +1754,6 @@ async function handleRouteFile(event) {
     routeCoordinates = parsedRoute.coordinates;
     routeElevations = parsedRoute.elevations || [];
     rebuildRouteElevationCache();
-    manualPoints = [];
     currentRwgId = null;
     elements.gpxFileName.textContent = file.name;
     renderRoute(routeFeature);
@@ -2102,7 +1806,6 @@ async function handleRwgFetch(event) {
     routeCoordinates = parsedRoute.coordinates;
     routeElevations = parsedRoute.elevations || [];
     rebuildRouteElevationCache();
-    manualPoints = [];
     const displayName = rwg.name || `RWG #${id}`;
     elements.gpxFileName.textContent = displayName;
     renderRoute(routeFeature);
@@ -2123,262 +1826,6 @@ async function handleRwgFetch(event) {
     console.error(error);
   } finally {
     if (elements.rwgFetch) elements.rwgFetch.disabled = false;
-  }
-}
-
-// Worker edge cache に加えて、ブラウザ再訪問でも同 from/to 組合せが即時返却
-// されるよう localStorage に結果を寄せておく。座標は ~10m grid に量子化して
-// キーを安定化させ、同タップ箇所での re-fetch を防ぐ。
-const ROUTE_CACHE_PREFIX = 'rideoasis.route.v1.';
-const ROUTE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const ROUTE_COORD_GRID = 0.0001;
-
-function routeCacheKey(from, to) {
-  const qz = (v) => Math.round(v / ROUTE_COORD_GRID) * ROUTE_COORD_GRID;
-  return `${ROUTE_CACHE_PREFIX}${qz(from[0]).toFixed(4)},${qz(from[1]).toFixed(4)}|${qz(to[0]).toFixed(4)},${qz(to[1]).toFixed(4)}`;
-}
-
-function readRouteCache(from, to) {
-  const key = routeCacheKey(from, to);
-  try {
-    const raw = window.localStorage?.getItem(key);
-    if (!raw) return null;
-    const obj = JSON.parse(raw);
-    if (!obj || typeof obj.ts !== 'number' || Date.now() - obj.ts > ROUTE_CACHE_TTL_MS) {
-      // 期限切れエントリは読取時に削除して localStorage 容量を圧迫しない
-      try { window.localStorage?.removeItem(key); } catch (_) { /* ignore */ }
-      return null;
-    }
-    return obj.payload || null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function writeRouteCache(from, to, payload) {
-  try {
-    const key = routeCacheKey(from, to);
-    window.localStorage?.setItem(key, JSON.stringify({ ts: Date.now(), payload }));
-  } catch (_) {
-    // QuotaExceeded などは無視 (キャッシュは best-effort)
-  }
-}
-
-/**
- * Calls /api/route. Returns { coordinates } on success, { error, ...meta } when
- * the worker rejects the request with a known reason (e.g. too_far), or null on
- * unknown failures so the caller falls back to a straight line silently.
- *
- * Successful results are kept in localStorage for 1 day to skip the network
- * round-trip on re-visits with (near-)identical click coordinates.
- */
-async function fetchCyclingRoute(from, to, loadToken) {
-  const cached = readRouteCache(from, to);
-  if (cached && Array.isArray(cached.coordinates) && cached.coordinates.length >= 2) {
-    return cached;
-  }
-  const qs = new URLSearchParams({
-    from: `${from[0]},${from[1]}`,
-    to: `${to[0]},${to[1]}`
-  });
-  try {
-    const res = await fetch(`${API_BASE}/route?${qs.toString()}`, {
-      headers: { accept: 'application/geo+json' }
-    });
-    if (loadToken !== latestRouteLoadToken) return null;
-    if (res.status === 422 || res.status === 404) {
-      try {
-        const body = await res.json();
-        return body && body.error ? body : null;
-      } catch (_) {
-        return null;
-      }
-    }
-    if (!res.ok) return null;
-    const json = await res.json();
-    const coords = json && json.geometry && Array.isArray(json.geometry.coordinates)
-      ? json.geometry.coordinates
-      : null;
-    if (!coords || coords.length < 2) return null;
-    const payload = { coordinates: coords };
-    writeRouteCache(from, to, payload);
-    return payload;
-  } catch (_err) {
-    return null;
-  }
-}
-
-/** Multi-waypoint click handler. 1st click = start, 2nd = goal, 3rd+ = no-op
- *  (waypoint 追加は 灰色 segment のクリックから handleManualSegmentClick で行う)。 */
-async function handleManualMapClick(mapCoord) {
-  if (manualPoints.length >= 2) return;
-
-  const lonLat = ol.proj.toLonLat(mapCoord);
-  manualPoints.push([lonLat[0], lonLat[1]]);
-
-  const loadToken = ++latestRouteLoadToken;
-  cancelPendingRefreshes();
-
-  if (manualPoints.length === 1) {
-    manualSegments = [];
-    renderManualPoints();
-    routeFeature = null;
-    routeCoordinates = [];
-    routeElevations = [];
-    rebuildRouteElevationCache();
-    resetResults();
-    updateRoutePointCount();
-    renderElevationChart();
-    setStatus('目的地をクリックしてください');
-    return;
-  }
-
-  // 2 点目: segments を再構築 + pending segment を CH 計算
-  rebuildSegmentsFromWaypoints();
-  renderManualPoints();
-  setStatus('ルート計算中…');
-  await computeManualSegments(manualSegments.map((_, i) => i), loadToken);
-  if (loadToken !== latestRouteLoadToken) return;
-  await applyManualResult(loadToken);
-}
-
-/** 灰色 segment クリックで waypoint 挿入。クリック座標を直近の灰色
- *  segment の endpoints の間に挿入し、隣接 segments を再計算する。 */
-async function handleManualSegmentClick(segmentIndex, mapCoord) {
-  if (segmentIndex < 0 || segmentIndex >= manualSegments.length) return;
-  const seg = manualSegments[segmentIndex];
-  if (seg.state !== 'gray') return; // computed / pending は分割しない
-  const lonLat = ol.proj.toLonLat(mapCoord);
-  const insertAt = segmentIndex + 1;
-  manualPoints.splice(insertAt, 0, [lonLat[0], lonLat[1]]);
-
-  const loadToken = ++latestRouteLoadToken;
-  cancelPendingRefreshes();
-
-  rebuildSegmentsFromWaypoints();
-  renderManualPoints();
-  setStatus('ルート計算中…');
-  // 挿入後は全 pending を再計算 (簡素化、最適化余地: 影響 segments のみ)
-  await computeManualSegments(manualSegments.map((_, i) => i), loadToken);
-  if (loadToken !== latestRouteLoadToken) return;
-  await applyManualResult(loadToken);
-}
-
-/** waypoint 削除 (dblclick)。中間点削除なら左右 segment 結合 + 再計算。
- *  端点 (start / goal) 削除は manualPoints から外して状態リセット。 */
-async function handleManualWaypointDelete(idx) {
-  if (idx < 0 || idx >= manualPoints.length) return;
-  manualPoints.splice(idx, 1);
-  const loadToken = ++latestRouteLoadToken;
-  cancelPendingRefreshes();
-
-  if (manualPoints.length < 2) {
-    // start 単独 or 空: route も segments も初期化
-    manualSegments = [];
-    renderManualPoints();
-    routeFeature = null;
-    routeCoordinates = [];
-    routeElevations = [];
-    rebuildRouteElevationCache();
-    resetResults();
-    updateRoutePointCount();
-    renderElevationChart();
-    setStatus(manualPoints.length === 0
-      ? '地図をタップして出発地を指定してください'
-      : '目的地をクリックしてください');
-    return;
-  }
-
-  rebuildSegmentsFromWaypoints();
-  renderManualPoints();
-  setStatus('ルート再計算中…');
-  await computeManualSegments(manualSegments.map((_, i) => i), loadToken);
-  if (loadToken !== latestRouteLoadToken) return;
-  await applyManualResult(loadToken);
-}
-
-/** waypoint drag 終了時 (Modify interaction の modifyend で呼ばれる)。
- *  drag された waypoint の隣接 segments のみ再計算 (それ以外は維持)。 */
-async function handleManualWaypointDragEnd(idx, newLonLat) {
-  if (idx < 0 || idx >= manualPoints.length) return;
-  manualPoints[idx] = [newLonLat[0], newLonLat[1]];
-  const loadToken = ++latestRouteLoadToken;
-  cancelPendingRefreshes();
-
-  rebuildSegmentsFromWaypoints();
-  renderManualPoints();
-  setStatus('ルート再計算中…');
-  // 隣接 segments のみ再計算 = idx-1, idx の 2 つ (端なら 1 つ)
-  const toCompute = [];
-  if (idx - 1 >= 0) toCompute.push(idx - 1);
-  if (idx < manualSegments.length) toCompute.push(idx);
-  // rebuildSegmentsFromWaypoints が全て pending/gray にしているので、
-  // 他 segments の元 state は失われている。簡素化のため全部再計算する。
-  // (UX 上 drag は遅くて構わない)
-  await computeManualSegments(manualSegments.map((_, i) => i), loadToken);
-  if (loadToken !== latestRouteLoadToken) return;
-  await applyManualResult(loadToken);
-}
-
-/** segments 計算結果を flatten して route 描画・shop 検索を流す共通処理。 */
-async function applyManualResult(loadToken) {
-  renderManualPoints(); // segments の最新 state で再描画
-  const flat = flattenManualRoute();
-  routeCoordinates = flat;
-  routeFeature = null; // multi-segment では従来の routeFeature は使わない
-  routeElevations = [];
-  rebuildRouteElevationCache();
-  resetResults();
-  updateRoutePointCount();
-  fitToVisibleData();
-  renderElevationChart();
-
-  const total = manualSegments.length;
-  const computed = manualSegments.filter((s) => s.state === 'computed').length;
-  const gray = manualSegments.filter((s) => s.state === 'gray').length;
-  const err = manualSegments.filter((s) => s.state === 'error').length;
-  let msg;
-  if (gray > 0) {
-    msg = `灰色区間 ${gray}/${total} は 25km 超で計算不可。灰色線をクリックして中継点を追加してください`;
-  } else if (err > 0) {
-    msg = `${err}/${total} 区間で API エラー (直線代用)`;
-  } else if (computed === total) {
-    msg = total === 1
-      ? '自転車ルートを生成しました'
-      : `${total} 区間すべてルート計算完了`;
-  } else {
-    msg = `${computed}/${total} 区間ルート計算完了`;
-  }
-  setStatus(msg);
-  syncUrlState();
-  if (loadToken !== latestRouteLoadToken) return;
-  // gray / error が残っている間は shop 検索を止める: 灰色区間の直線を
-  // pointToRouteDistanceMeters の基準に使うと「実経路と大きく離れた直線
-  // 沿いの shop」が候補に出て誤誘導になる (CodeRabbit PR #90 指摘)。
-  // ユーザが中継点追加で全 segment computed にしたら自動で再走する。
-  if (gray > 0 || err > 0) {
-    resetResults();
-    return;
-  }
-  await refreshMap([...routeCoordinates]);
-}
-
-/** Resets manual-mode state so the user can re-pick start and goal. */
-function resetManualState() {
-  manualPoints = [];
-  manualSegments = [];
-  routeFeature = null;
-  routeCoordinates = [];
-  routeElevations = [];
-  rebuildRouteElevationCache();
-  ++latestRouteLoadToken;
-  cancelPendingRefreshes();
-  clearRouteVisualSources();
-  resetResults();
-  updateRoutePointCount();
-  renderElevationChart();
-  if (selectedSourceMode() === 'manual') {
-    setStatus('地図をクリックして出発地を指定してください');
   }
 }
 
@@ -2406,7 +1853,6 @@ async function handleCurrentLocation() {
     routeCoordinates = [coord];
     routeElevations = [];
     rebuildRouteElevationCache();
-    manualPoints = [];
     renderCurrentLocation(coord);
     resetResults();
     updateRoutePointCount();
@@ -2510,7 +1956,6 @@ async function startFollowMode() {
   }
   if (followWatchId !== null) return;
 
-  manualPoints = [];
   const currentRadio = document.querySelector('input[name="source-mode"][value="current"]');
   if (currentRadio && !currentRadio.checked) {
     currentRadio.checked = true;
@@ -2622,17 +2067,11 @@ function bindEvents() {
   for (const input of document.querySelectorAll('input[name="source-mode"]')) {
     input.addEventListener('change', () => {
       const mode = selectedSourceMode();
-      if (mode !== 'manual' && manualPoints.length > 0) {
-        resetManualState();
-      }
       if (mode !== 'current' && elements.followToggle.checked) {
         elements.followToggle.checked = false;
         stopFollowMode();
       }
       syncSourceModeUi();
-      if (mode === 'manual' && manualPoints.length === 0 && routeCoordinates.length === 0) {
-        setStatus('地図をクリックして出発地を指定してください');
-      }
     });
   }
   elements.distanceThreshold.addEventListener('input', syncDistanceUi);
@@ -2654,7 +2093,6 @@ function bindEvents() {
   }
   elements.useCurrentLocation.addEventListener('click', handleCurrentLocation);
   elements.followToggle.addEventListener('change', handleFollowToggle);
-  elements.manualReset.addEventListener('click', resetManualState);
   elements.pointList.addEventListener('mouseover', (event) => {
     const item = findPointListItem(event.target);
     if (!item || item === findPointListItem(event.relatedTarget)) return;
@@ -2746,82 +2184,6 @@ function bindEvents() {
       return;
     }
     clearPopup();
-    if (selectedSourceMode() === 'manual') {
-      // 灰色 segment 上のクリックは waypoint 挿入 (>25km の分割)
-      const segFeature = map.forEachFeatureAtPixel(
-        event.pixel,
-        (candidate) => {
-          if (candidate.get('kind') === 'manual-segment' && candidate.get('segmentState') === 'gray') {
-            return candidate;
-          }
-          return undefined;
-        }
-      );
-      if (segFeature) {
-        handleManualSegmentClick(segFeature.get('segmentIndex'), event.coordinate);
-        return;
-      }
-      handleManualMapClick(event.coordinate);
-    }
-  });
-
-  // waypoint drag = ol.interaction.Translate (Modify より drag に向く;
-  // Modify は grab tolerance 10px で掴みづらい / vertex 追加 mode と
-  // 競合する。Translate は feature 単位の自由移動)。
-  // - filter: manual mode の start/goal/intermediate のみ
-  // - translateend で 1 回 (drag 中 every frame ではない) → 隣接 segment 再計算
-  // - hover で cursor 'move' に変更 (掴めることを可視化)
-  const translateInteraction = new ol.interaction.Translate({
-    layers: [endpointLayer],
-    filter: (feature) => {
-      if (selectedSourceMode() !== 'manual') return false;
-      const k = feature.get('kind');
-      return k === 'start' || k === 'goal' || k === 'intermediate';
-    }
-  });
-  translateInteraction.on('translateend', (ev) => {
-    if (selectedSourceMode() !== 'manual') return;
-    ev.features.forEach((feature) => {
-      const idx = feature.get('waypointIndex');
-      if (!Number.isInteger(idx)) return;
-      const coord3857 = feature.getGeometry().getCoordinates();
-      const lonLat = ol.proj.toLonLat(coord3857);
-      handleManualWaypointDragEnd(idx, lonLat);
-    });
-  });
-  map.addInteraction(translateInteraction);
-
-  // hover で cursor 'move' に。Translate interaction は標準で 'grab/grabbing'
-  // を出さないため自前で waypoint hover を検知して切替。
-  const mapTarget = map.getTargetElement();
-  map.on('pointermove', (event) => {
-    if (event.dragging) return;
-    const mode = selectedSourceMode();
-    if (mode !== 'manual') {
-      mapTarget.style.cursor = '';
-      return;
-    }
-    const hit = map.forEachFeatureAtPixel(event.pixel, (candidate) => {
-      const k = candidate.get('kind');
-      return (k === 'start' || k === 'goal' || k === 'intermediate') ? candidate : undefined;
-    });
-    mapTarget.style.cursor = hit ? 'move' : '';
-  });
-
-  // waypoint dblclick で削除 (端点でなければ)。中間点を削除すると左右の
-  // segment が結合され、25km 超ならまた灰色に戻る。
-  map.on('dblclick', (event) => {
-    if (selectedSourceMode() !== 'manual') return;
-    const wpFeature = map.forEachFeatureAtPixel(event.pixel, (candidate) => {
-      const k = candidate.get('kind');
-      return (k === 'start' || k === 'goal' || k === 'intermediate') ? candidate : undefined;
-    });
-    if (!wpFeature) return;
-    const idx = wpFeature.get('waypointIndex');
-    if (!Number.isInteger(idx)) return;
-    event.stopPropagation();
-    event.preventDefault();
-    handleManualWaypointDelete(idx);
   });
 }
 
