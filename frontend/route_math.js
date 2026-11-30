@@ -68,6 +68,79 @@
     return minDistance;
   }
 
+  /** Minimum grid cell size in meters for the route segment index. */
+  const MIN_INDEX_CELL_METERS = 200;
+
+  /**
+   * Buckets every route segment into the grid cells its bounding box touches so
+   * that nearby-distance queries only inspect a 3x3 cell neighborhood.
+   * Cells are at least `cellMeters` wide, so any segment within `cellMeters`
+   * of a point lies in the point's 3x3 neighborhood.
+   */
+  function buildRouteSegmentIndex(routeCoords, cellMeters) {
+    if (!Array.isArray(routeCoords) || routeCoords.length < 2) return null;
+    const cellSize = Math.max(
+      Number.isFinite(cellMeters) ? cellMeters : 0,
+      MIN_INDEX_CELL_METERS
+    );
+    const referenceLat = meanLatitude(routeCoords);
+    const projected = routeCoords.map((coord) => projectLonLatToMeters(coord, referenceLat));
+    const cells = new Map();
+    for (let i = 1; i < routeCoords.length; i += 1) {
+      const a = projected[i - 1];
+      const b = projected[i];
+      const minCx = Math.floor(Math.min(a[0], b[0]) / cellSize);
+      const maxCx = Math.floor(Math.max(a[0], b[0]) / cellSize);
+      const minCy = Math.floor(Math.min(a[1], b[1]) / cellSize);
+      const maxCy = Math.floor(Math.max(a[1], b[1]) / cellSize);
+      for (let cx = minCx; cx <= maxCx; cx += 1) {
+        for (let cy = minCy; cy <= maxCy; cy += 1) {
+          const key = `${cx},${cy}`;
+          let bucket = cells.get(key);
+          if (!bucket) {
+            bucket = [];
+            cells.set(key, bucket);
+          }
+          bucket.push(i);
+        }
+      }
+    }
+    return { routeCoords, referenceLat, cellSize, cells };
+  }
+
+  /**
+   * Returns the exact minimum distance (same per-segment function as
+   * pointToRouteDistanceMeters) when it is <= maxMeters, otherwise Infinity.
+   * `maxMeters` must not exceed the index's cell size.
+   */
+  function distanceToIndexedRouteMeters(index, point, maxMeters) {
+    if (!index) return Number.POSITIVE_INFINITY;
+    const limit = Math.min(maxMeters, index.cellSize);
+    const p = projectLonLatToMeters(point, index.referenceLat);
+    const cx = Math.floor(p[0] / index.cellSize);
+    const cy = Math.floor(p[1] / index.cellSize);
+    let minDistance = Number.POSITIVE_INFINITY;
+    const seen = new Set();
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const bucket = index.cells.get(`${cx + dx},${cy + dy}`);
+        if (!bucket) continue;
+        for (const i of bucket) {
+          if (seen.has(i)) continue;
+          seen.add(i);
+          const distance = distancePointToSegmentMeters(
+            point,
+            index.routeCoords[i - 1],
+            index.routeCoords[i],
+            index.referenceLat
+          );
+          if (distance < minDistance) minDistance = distance;
+        }
+      }
+    }
+    return minDistance <= limit ? minDistance : Number.POSITIVE_INFINITY;
+  }
+
   /** Computes the direct distance between two lon/lat points in meters. */
   function pointToPointDistanceMeters(pointA, pointB) {
     const isValidPoint = (point) =>
@@ -333,6 +406,8 @@
     quantizeBbox,
     pointToPointDistanceMeters,
     pointToRouteDistanceMeters,
+    buildRouteSegmentIndex,
+    distanceToIndexedRouteMeters,
     bearingDegrees,
     isWithinHeadingDeg,
     cumulativeDistancesMeters,

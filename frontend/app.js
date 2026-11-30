@@ -205,6 +205,7 @@ const API_PAGE_LIMIT = 10000;
 const featureIndex = new Map();
 let latestRouteLoadToken = 0;
 let latestRefreshToken = 0;
+let refreshAbortController = null;
 let followWatchId = null;
 let followLastCoord = null;
 let followBearingDeg = null;
@@ -287,6 +288,10 @@ function updateRoutePointCount() {
 /** Invalidates in-flight candidate refreshes after route source changes. */
 function cancelPendingRefreshes() {
   latestRefreshToken += 1;
+  if (refreshAbortController) {
+    refreshAbortController.abort();
+    refreshAbortController = null;
+  }
 }
 
 /** Renders the matched supply point list beside the map. */
@@ -1587,7 +1592,7 @@ function expandedBboxForQuery(routeSnapshot, distanceMeters) {
 }
 
 /** Loads candidate supply points from the local API for the current filters. */
-async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
+async function fetchCandidatePoints(routeSnapshot, distanceMeters, signal) {
   const bbox = expandedBboxForQuery(routeSnapshot, distanceMeters);
   const features = [];
   const seenIds = new Set();
@@ -1602,7 +1607,7 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
     params.set('limit', String(API_PAGE_LIMIT));
     params.set('offset', String(offset));
 
-    const response = await fetch(`${API_BASE}/supply-points?${params.toString()}`);
+    const response = await fetch(`${API_BASE}/supply-points?${params.toString()}`, { signal });
     if (!response.ok) {
       throw new Error(`API error (${response.status})`);
     }
@@ -1633,11 +1638,14 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters) {
 function filterMatchedPoints(featureCollection, routeSnapshot, distanceMeters) {
   const features = featureCollection.features;
   const origin = routeSnapshot[0] || null;
+  const routeIndex = routeSnapshot.length >= 2
+    ? window.RouteMath.buildRouteSegmentIndex(routeSnapshot, distanceMeters)
+    : null;
 
   return features
     .map((feature) => {
-      const distance = routeSnapshot.length >= 2
-        ? window.RouteMath.pointToRouteDistanceMeters(feature.geometry.coordinates, routeSnapshot)
+      const distance = routeIndex
+        ? window.RouteMath.distanceToIndexedRouteMeters(routeIndex, feature.geometry.coordinates, distanceMeters)
         : window.RouteMath.pointToPointDistanceMeters(feature.geometry.coordinates, origin);
       return {
         ...feature,
@@ -1698,11 +1706,14 @@ async function refreshMap(routeSnapshot = [...routeCoordinates]) {
 
   clearPopup();
   const distanceMeters = selectedDistanceMeters();
-  const refreshToken = ++latestRefreshToken;
+  cancelPendingRefreshes();
+  const refreshToken = latestRefreshToken;
+  const abortController = new AbortController();
+  refreshAbortController = abortController;
   setStatus('補給地点を検索中...');
 
   try {
-    const candidates = await fetchCandidatePoints(routeSnapshot, distanceMeters);
+    const candidates = await fetchCandidatePoints(routeSnapshot, distanceMeters, abortController.signal);
     if (refreshToken !== latestRefreshToken) return;
 
     allMatchedPoints = filterMatchedPoints(candidates, routeSnapshot, distanceMeters);
@@ -1710,7 +1721,7 @@ async function refreshMap(routeSnapshot = [...routeCoordinates]) {
 
     applyResultFilters();
   } catch (error) {
-    if (refreshToken !== latestRefreshToken) return;
+    if (refreshToken !== latestRefreshToken || error?.name === 'AbortError') return;
     setStatus('補給地点の取得に失敗しました');
     console.error(error);
   }

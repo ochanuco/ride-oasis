@@ -7,6 +7,8 @@ const {
   quantizeBbox,
   pointToPointDistanceMeters,
   pointToRouteDistanceMeters,
+  buildRouteSegmentIndex,
+  distanceToIndexedRouteMeters,
   bearingDegrees,
   isWithinHeadingDeg,
   cumulativeDistancesMeters,
@@ -302,4 +304,71 @@ test('Route Math: 隣接の似たエリアは quantize 後に同じ bbox にな�
   const a = quantizeBbox([135.502, 34.693, 135.504, 34.695], 0.01);
   const b = quantizeBbox([135.503, 34.694, 135.505, 34.696], 0.01);
   assert.deepEqual(a, b);
+});
+
+function seededRandom(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
+function assertIndexMatchesFullScan(route, points, maxMeters) {
+  const index = buildRouteSegmentIndex(route, maxMeters);
+  for (const point of points) {
+    const full = pointToRouteDistanceMeters(point, route);
+    const indexed = distanceToIndexedRouteMeters(index, point, maxMeters);
+    if (full <= maxMeters) {
+      assert.equal(indexed, full);
+    } else {
+      assert.equal(indexed, Number.POSITIVE_INFINITY);
+    }
+  }
+}
+
+test('Route Index: ランダムな経路と点で全走査と同じ距離になり、範囲外は Infinity になる', () => {
+  const rand = seededRandom(42);
+  const route = [[139.7, 35.6]];
+  for (let i = 0; i < 300; i += 1) {
+    const last = route[route.length - 1];
+    route.push([last[0] + (rand() - 0.4) * 0.004, last[1] + (rand() - 0.5) * 0.004]);
+  }
+  const points = [];
+  for (let i = 0; i < 1000; i += 1) {
+    points.push([139.65 + rand() * 0.2, 35.55 + rand() * 0.1]);
+  }
+  for (const maxMeters of [100, 500, 2000, 5000]) {
+    assertIndexMatchesFullScan(route, points, maxMeters);
+  }
+});
+
+test('Route Index: セル境界をまたぐ経路付近の点でも距離が一致する', () => {
+  const route = [[139.0, 35.0], [139.0, 35.01]];
+  const points = [];
+  for (let i = -20; i <= 20; i += 1) {
+    for (let j = 0; j <= 10; j += 1) {
+      points.push([139.0 + i * 0.0001, 35.0 + j * 0.001]);
+    }
+  }
+  assertIndexMatchesFullScan(route, points, 300);
+});
+
+test('Route Index: 多数のセルにまたがる長い線分でも距離が一致する', () => {
+  const route = [[139.0, 35.0], [139.5, 35.3]];
+  const rand = seededRandom(7);
+  const points = [];
+  for (let i = 0; i < 500; i += 1) {
+    points.push([139.0 + rand() * 0.5, 35.0 + rand() * 0.3]);
+  }
+  points.push([139.25, 35.15], [139.0, 35.0], [139.5, 35.3]);
+  assertIndexMatchesFullScan(route, points, 1000);
+});
+
+test('Route Index: 2 点未満の経路では索引を作らず Infinity を返す', () => {
+  assert.equal(buildRouteSegmentIndex([[139, 35]], 500), null);
+  assert.equal(
+    distanceToIndexedRouteMeters(null, [139, 35], 500),
+    Number.POSITIVE_INFINITY
+  );
 });
