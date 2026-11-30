@@ -71,11 +71,21 @@
   /** Minimum grid cell size in meters for the route segment index. */
   const MIN_INDEX_CELL_METERS = 200;
 
+  /** Upper bound on registered (cell, segment) entries before the index is abandoned. */
+  const MAX_INDEX_ENTRIES = 200000;
+
+  /** Tolerance in meters that absorbs floating-point error at cell boundaries. */
+  const INDEX_CELL_EPSILON_METERS = 1e-6;
+
   /**
-   * Buckets every route segment into the grid cells its bounding box touches so
-   * that nearby-distance queries only inspect a 3x3 cell neighborhood.
-   * Cells are at least `cellMeters` wide, so any segment within `cellMeters`
-   * of a point lies in the point's 3x3 neighborhood.
+   * Buckets every route segment into the grid cells it actually passes through
+   * (closed cells, so corner touches count) so that nearby-distance queries only
+   * inspect a 3x3 cell neighborhood. Cells are at least `cellMeters` wide: the
+   * closest point q of a segment to a point p within `cellMeters` lies in a
+   * traversed cell, and |p - q| <= cellSize on each axis puts p's cell within one
+   * cell of q's cell, so the 3x3 neighborhood of p contains that segment.
+   * Returns null when the route is unusable or would exceed MAX_INDEX_ENTRIES;
+   * callers then fall back to a full scan.
    */
   function buildRouteSegmentIndex(routeCoords, cellMeters) {
     if (!Array.isArray(routeCoords) || routeCoords.length < 2) return null;
@@ -85,16 +95,30 @@
     );
     const referenceLat = meanLatitude(routeCoords);
     const projected = routeCoords.map((coord) => projectLonLatToMeters(coord, referenceLat));
+    if (!projected.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))) return null;
     const cells = new Map();
+    let entries = 0;
     for (let i = 1; i < routeCoords.length; i += 1) {
-      const a = projected[i - 1];
-      const b = projected[i];
-      const minCx = Math.floor(Math.min(a[0], b[0]) / cellSize);
-      const maxCx = Math.floor(Math.max(a[0], b[0]) / cellSize);
-      const minCy = Math.floor(Math.min(a[1], b[1]) / cellSize);
-      const maxCy = Math.floor(Math.max(a[1], b[1]) / cellSize);
+      let a = projected[i - 1];
+      let b = projected[i];
+      if (a[0] > b[0]) [a, b] = [b, a];
+      const dx = b[0] - a[0];
+      const minCx = Math.floor(a[0] / cellSize);
+      const maxCx = Math.floor(b[0] / cellSize);
       for (let cx = minCx; cx <= maxCx; cx += 1) {
+        const xl = Math.max(a[0], cx * cellSize);
+        const xr = Math.min(b[0], (cx + 1) * cellSize);
+        let yl = a[1];
+        let yr = b[1];
+        if (dx > 0) {
+          yl = a[1] + ((b[1] - a[1]) * (xl - a[0])) / dx;
+          yr = a[1] + ((b[1] - a[1]) * (xr - a[0])) / dx;
+        }
+        const minCy = Math.floor((Math.min(yl, yr) - INDEX_CELL_EPSILON_METERS) / cellSize);
+        const maxCy = Math.floor((Math.max(yl, yr) + INDEX_CELL_EPSILON_METERS) / cellSize);
         for (let cy = minCy; cy <= maxCy; cy += 1) {
+          entries += 1;
+          if (entries > MAX_INDEX_ENTRIES) return null;
           const key = `${cx},${cy}`;
           let bucket = cells.get(key);
           if (!bucket) {
@@ -408,6 +432,7 @@
     pointToRouteDistanceMeters,
     buildRouteSegmentIndex,
     distanceToIndexedRouteMeters,
+    MAX_INDEX_ENTRIES,
     bearingDegrees,
     isWithinHeadingDeg,
     cumulativeDistancesMeters,

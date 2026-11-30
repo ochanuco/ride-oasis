@@ -1644,9 +1644,15 @@ function filterMatchedPoints(featureCollection, routeSnapshot, distanceMeters) {
 
   return features
     .map((feature) => {
-      const distance = routeIndex
-        ? window.RouteMath.distanceToIndexedRouteMeters(routeIndex, feature.geometry.coordinates, distanceMeters)
-        : window.RouteMath.pointToPointDistanceMeters(feature.geometry.coordinates, origin);
+      const coordinates = feature.geometry.coordinates;
+      let distance;
+      if (routeIndex) {
+        distance = window.RouteMath.distanceToIndexedRouteMeters(routeIndex, coordinates, distanceMeters);
+      } else if (routeSnapshot.length >= 2) {
+        distance = window.RouteMath.pointToRouteDistanceMeters(coordinates, routeSnapshot);
+      } else {
+        distance = window.RouteMath.pointToPointDistanceMeters(coordinates, origin);
+      }
       return {
         ...feature,
         properties: {

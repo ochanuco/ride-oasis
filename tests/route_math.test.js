@@ -9,6 +9,7 @@ const {
   pointToRouteDistanceMeters,
   buildRouteSegmentIndex,
   distanceToIndexedRouteMeters,
+  MAX_INDEX_ENTRIES,
   bearingDegrees,
   isWithinHeadingDeg,
   cumulativeDistancesMeters,
@@ -371,4 +372,45 @@ test('Route Index: 2 点未満の経路では索引を作らず Infinity を返�
     distanceToIndexedRouteMeters(null, [139, 35], 500),
     Number.POSITIVE_INFINITY
   );
+});
+
+function countIndexEntries(index) {
+  let total = 0;
+  for (const bucket of index.cells.values()) total += bucket.length;
+  return total;
+}
+
+test('Route Index: 長い斜め線分の登録セル数は面積ではなく長さに比例する', () => {
+  const route = [[139.0, 35.0], [139.5, 35.45]];
+  const index = buildRouteSegmentIndex(route, 500);
+  const lengthMeters = pointToRouteDistanceMeters(route[1], [route[0], [139.0, 35.0]]);
+  const spanCells = Math.ceil(lengthMeters / index.cellSize) * 2;
+  const bboxCells = (Math.ceil(spanCells / 2)) ** 2 / 2;
+  const entries = countIndexEntries(index);
+  assert.ok(entries < 4 * spanCells, `entries=${entries} span=${spanCells}`);
+  assert.ok(entries < bboxCells / 10, `entries=${entries} bbox=${bboxCells}`);
+});
+
+test('Route Index: セルの角をかすめるだけの線分も検出できる', () => {
+  const cell = 500;
+  const route = [[139.0, 35.0], [139.02, 35.02], [139.04, 35.0], [139.06, 35.03]];
+  const rand = seededRandom(99);
+  const points = [];
+  for (let i = 0; i < 2000; i += 1) {
+    points.push([139.0 + rand() * 0.06, 35.0 + rand() * 0.03]);
+  }
+  assertIndexMatchesFullScan(route, points, cell);
+  assertIndexMatchesFullScan(route, points, 200);
+  const axisAligned = [[139.0, 35.0], [139.1, 35.0], [139.1, 35.1]];
+  assertIndexMatchesFullScan(axisAligned, points.map((p) => [p[0] + 0.04, p[1]]), 300);
+});
+
+test('Route Index: 登録数の上限を超えると null を返す', () => {
+  assert.equal(MAX_INDEX_ENTRIES, 200000);
+  const route = [];
+  for (let i = 0; i < 400; i += 1) {
+    route.push(i % 2 === 0 ? [139.0, 35.0] : [140.0, 35.5]);
+  }
+  assert.equal(buildRouteSegmentIndex(route, 200), null);
+  assert.notEqual(buildRouteSegmentIndex([[139.0, 35.0], [139.1, 35.05]], 200), null);
 });
