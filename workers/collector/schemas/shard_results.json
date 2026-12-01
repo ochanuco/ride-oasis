@@ -1,0 +1,56 @@
+[
+  {
+    "name": "run_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "週1回の run を識別する"
+  },
+  {
+    "name": "chain",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "チェーンを識別する"
+  },
+  {
+    "name": "shard_key",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "処理した shard を識別する"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "succeeded / failed / halted"
+  },
+  {
+    "name": "item_count",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "raw に書いた店舗の数"
+  },
+  {
+    "name": "http_status",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "取得元が最後に返した HTTP ステータス"
+  },
+  {
+    "name": "error",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "失敗したときのエラーの内容"
+  },
+  {
+    "name": "started_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "shard の処理を始めた時刻"
+  },
+  {
+    "name": "finished_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "shard の処理を終えた時刻"
+  }
+]

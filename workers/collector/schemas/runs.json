@@ -1,0 +1,26 @@
+[
+  {
+    "name": "run_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "週1回の run を識別する"
+  },
+  {
+    "name": "chain",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "チェーンを識別する"
+  },
+  {
+    "name": "started_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "run を始めた時刻"
+  },
+  {
+    "name": "expected_shards",
+    "type": "INT64",
+    "mode": "REQUIRED",
+    "description": "この run のこのチェーンで処理する shard の数"
+  }
+]

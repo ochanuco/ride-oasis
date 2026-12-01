@@ -1,0 +1,47 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "ride-oasis-distributor",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"triggers": {
+		// 毎時、mart の mart_version と D1 側のバージョンを比べる
+		"crons": ["0 * * * *"]
+	},
+	"vars": {
+		"BQ_PROJECT_ID": "ochanuco",
+		"BQ_LOCATION": "asia-northeast1",
+		"BQ_MART_DATASET": "supply_points_mart",
+		"GATUS_URL": "https://status.chanu.co"
+	},
+	// secrets（wrangler secret put。リポジトリには置かない）:
+	//   GCP_SERVICE_ACCOUNT_KEY   ingest SA の鍵 JSON
+	//   GATUS_TOKEN               Gatus external endpoint ride-oasis_distribute の push token（collect とは別の値）
+	//   CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET   Gatus の手前の Access の service token
+	"d1_databases": [
+		{
+			"binding": "DB",
+			// 旧 rideoasis-supply-points とは別の DB。仮の id はデプロイ時に作った DB の id に置き換える
+			"database_name": "ride-oasis-supply-points",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"queues": {
+		"producers": [{ "binding": "QUEUE_DISTRIBUTE", "queue": "ride-oasis-distribute" }],
+		"consumers": [
+			{
+				"queue": "ride-oasis-distribute",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-distribute-dlq"
+			},
+			{ "queue": "ride-oasis-distribute-dlq", "max_batch_size": 1, "max_retries": 3 }
+		]
+	},
+	"observability": {
+		"enabled": true
+	}
+}
