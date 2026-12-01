@@ -25,8 +25,7 @@
 	"kv_namespaces": [
 		{
 			"binding": "HALT",
-			// 仮の id。デプロイ時に作った namespace の id に置き換える
-			"id": "00000000000000000000000000000000"
+			"id": "4619d3ff20874ee8b5889b50b5bf5812"
 		}
 	],
 	"queues": {

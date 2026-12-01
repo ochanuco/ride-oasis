@@ -1,7 +1,7 @@
 name: deploy
 run-name: deploy ride-oasis @ ${{ inputs.ref || github.sha }}
 
-# main への push で本番に出す。承認は deploy-plan が危ないと判定したとき（前回の記録なし・ロールバック・notices のパスの変更）だけ、
+# main への push で、ルートの Worker と workers/ の Worker を本番に出す。承認は deploy-plan が危ないと判定したとき（前回の記録なし・ロールバック・notices のパスの変更）だけ、
 # Environment production-approval で止まる。手動実行はロールバック用
 on:
   push:
@@ -40,4 +40,23 @@ jobs:
       approval-environment: ${{ needs.plan.outputs.approval-environment }}
       op-env-file: .github/deploy/production.env.op
       run: scripts/deploy.sh production
+    secrets: inherit
+  # 同じ concurrency group の待ちは 1 件しか残らないので、Worker は直列につなぐ
+  deploy-collector:
+    needs: [plan, deploy]
+    uses: ochanuco/.github/.github/workflows/deploy.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      approval-environment: ${{ needs.plan.outputs.approval-environment }}
+      op-env-file: .github/deploy/collector.env.op
+      run: scripts/deploy-worker.sh collector production
+    secrets: inherit
+  deploy-distributor:
+    needs: [plan, deploy-collector]
+    uses: ochanuco/.github/.github/workflows/deploy.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      approval-environment: ${{ needs.plan.outputs.approval-environment }}
+      op-env-file: .github/deploy/distributor.env.op
+      run: scripts/deploy-worker.sh distributor production
     secrets: inherit
