@@ -28,10 +28,28 @@
 		}
 	],
 	"queues": {
-		"producers": [{ "binding": "QUEUE_DAILY_YAMAZAKI", "queue": "ride-oasis-collect-daily-yamazaki", "remote": true }],
+		"producers": [
+			{ "binding": "QUEUE_DAILY_YAMAZAKI", "queue": "ride-oasis-collect-daily-yamazaki", "remote": true },
+			{ "binding": "QUEUE_LAWSON", "queue": "ride-oasis-collect-lawson", "remote": true },
+			{ "binding": "QUEUE_SEVEN_ELEVEN", "queue": "ride-oasis-collect-seven-eleven", "remote": true }
+		],
 		"consumers": [
 			{
 				"queue": "ride-oasis-collect-daily-yamazaki",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-lawson",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-seven-eleven",
 				"max_batch_size": 1,
 				"max_concurrency": 1,
 				"max_retries": 3,

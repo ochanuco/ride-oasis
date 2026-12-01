@@ -33,6 +33,8 @@ export function fakeSink() {
 
 export function fakeEnv(kv = fakeKv()) {
 	const sendBatch = vi.fn(async () => {});
+	const sendBatchLawson = vi.fn(async () => {});
+	const sendBatchSeven = vi.fn(async () => {});
 	const env = {
 		BQ_PROJECT_ID: "p",
 		BQ_LOCATION: "l",
@@ -45,8 +47,10 @@ export function fakeEnv(kv = fakeKv()) {
 		CF_ACCESS_CLIENT_SECRET: "cs",
 		HALT: kv,
 		QUEUE_DAILY_YAMAZAKI: { sendBatch },
+		QUEUE_LAWSON: { sendBatch: sendBatchLawson },
+		QUEUE_SEVEN_ELEVEN: { sendBatch: sendBatchSeven },
 	} as unknown as CollectorEnv;
-	return { env, kv, sendBatch };
+	return { env, kv, sendBatch, sendBatchLawson, sendBatchSeven };
 }
 
 export function fakeMessage(body: ShardMessage) {
