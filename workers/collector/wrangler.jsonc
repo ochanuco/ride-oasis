@@ -31,7 +31,12 @@
 		"producers": [
 			{ "binding": "QUEUE_DAILY_YAMAZAKI", "queue": "ride-oasis-collect-daily-yamazaki", "remote": true },
 			{ "binding": "QUEUE_LAWSON", "queue": "ride-oasis-collect-lawson", "remote": true },
-			{ "binding": "QUEUE_SEVEN_ELEVEN", "queue": "ride-oasis-collect-seven-eleven", "remote": true }
+			{ "binding": "QUEUE_SEVEN_ELEVEN", "queue": "ride-oasis-collect-seven-eleven", "remote": true },
+			{ "binding": "QUEUE_FAMILYMART", "queue": "ride-oasis-collect-familymart", "remote": true },
+			{ "binding": "QUEUE_MINISTOP", "queue": "ride-oasis-collect-ministop", "remote": true },
+			{ "binding": "QUEUE_SUKIYA", "queue": "ride-oasis-collect-sukiya", "remote": true },
+			{ "binding": "QUEUE_NAKAU", "queue": "ride-oasis-collect-nakau", "remote": true },
+			{ "binding": "QUEUE_MICHI_NO_EKI", "queue": "ride-oasis-collect-michi-no-eki", "remote": true }
 		],
 		"consumers": [
 			{
@@ -50,6 +55,41 @@
 			},
 			{
 				"queue": "ride-oasis-collect-seven-eleven",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-familymart",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-ministop",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-sukiya",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-nakau",
+				"max_batch_size": 1,
+				"max_concurrency": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "ride-oasis-collect-dlq"
+			},
+			{
+				"queue": "ride-oasis-collect-michi-no-eki",
 				"max_batch_size": 1,
 				"max_concurrency": 1,
 				"max_retries": 3,

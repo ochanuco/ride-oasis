@@ -1,0 +1,41 @@
+{
+ "list": "<div class=\"result-txt\">\n<p class=\"number\">検索結果：<strong>2</strong>件 （1〜2件）</p>\n</div>\n\n<div class=\"btn-back\">\n<a href=\"/jp/here.html\">\n店舗一覧に戻る\n</a>\n</div>\n<div class=\"lists\">\n<ul>\n<li>\n<a href=\"javascript:void(0);\" onclick=\"shopclick(0);\">\n<div class=\"shop\">\n<p class=\"icon\"><img src=\"/jp/brand_img/img_sukiya.png\" /></p>\n<h2>すき家　東京駅京橋店</h2>\n</div>\n<dl class=\"address\"><dt>住所：</dt><dd>東京都中央区京橋1-1-9 レオ八重洲ビル1F</dd></dl>\n<dl class=\"time\"><dt>営業時間：</dt>\n <dd>\n4:00～翌3:00<br />※AM3:00～AM4:00の間、休業いたします。<br /></dd>\n</dl>\n<dl class=\"tel\"><dt>電話番号：</dt><dd></dd></dl>\n<dl class=\"dist\"><dt>現在地からの距離：</dt><dd>443 m</dd></dl>\n<div class=\"facility\">\n\n<div class=\"option\">クレジットカード利用可</div><!--div class=\"option\">駐車場あり</div-->\n</div>\n</a>\n</li>\n<li>\n<a href=\"javascript:void(0);\" onclick=\"shopclick(1);\">\n<div class=\"shop\">\n<p class=\"icon\"><img src=\"/jp/brand_img/img_sukiya.png\" /></p>\n<h2>すき家　八丁堀四丁目店</h2>\n</div>\n<dl class=\"address\"><dt>住所：</dt><dd>東京都中央区八丁堀4-8-2</dd></dl>\n<dl class=\"time\"><dt>営業時間：</dt>\n <dd>\n4:00～翌3:00<br />※AM3:00～AM4:00の間、休業いたします。<br /></dd>\n</dl>\n<dl class=\"time\">\n<dd>\n※お持ち帰りのみ、鍋商品販売中<br /></dd>\n</dl>\n<dl class=\"tel\"><dt>電話番号：</dt><dd></dd></dl>\n<dl class=\"dist\"><dt>現在地からの距離：</dt><dd>1114 m</dd></dl>\n<div class=\"facility\">\n\n<div class=\"option\">クレジットカード利用可</div><!--div class=\"option\">駐車場あり</div-->\n</div>\n</a>\n</li>\n\n</ul>\n</div>",
+ "mapdata": [
+  {
+   "brand": "すき家",
+   "name": "東京駅京橋店",
+   "lat": "35.6790688564728",
+   "lng": "139.771244710025",
+   "business_hour_emergency": "",
+   "business_hour1": "4:00～翌3:00",
+   "business_hour2": "※AM3:00～AM4:00の間、休業いたします。",
+   "business_hour3": "",
+   "business_hour1_biko": "",
+   "business_hour2_biko": "",
+   "options": [
+    "クレジットカード利用可"
+   ],
+   "icon": "/jp/brand_img/img_sukiya.png",
+   "link": "/jp/detail/1610.html"
+  },
+  {
+   "brand": "すき家",
+   "name": "八丁堀四丁目店",
+   "lat": "35.6744427710459",
+   "lng": "139.776192845437",
+   "business_hour_emergency": "",
+   "business_hour1": "4:00～翌3:00",
+   "business_hour2": "※AM3:00～AM4:00の間、休業いたします。",
+   "business_hour3": "",
+   "business_hour1_biko": "",
+   "business_hour2_biko": "※お持ち帰りのみ、鍋商品販売中",
+   "options": [
+    "クレジットカード利用可"
+   ],
+   "icon": "/jp/brand_img/img_sukiya.png",
+   "link": "/jp/detail/1353.html"
+  }
+ ],
+ "lat": null,
+ "lng": null
+}

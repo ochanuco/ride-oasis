@@ -88,12 +88,17 @@ describe("チェーンの解決", () => {
 		["daily-yamazaki", "QUEUE_DAILY_YAMAZAKI"],
 		["lawson", "QUEUE_LAWSON"],
 		["seven-eleven", "QUEUE_SEVEN_ELEVEN"],
+		["familymart", "QUEUE_FAMILYMART"],
+		["ministop", "QUEUE_MINISTOP"],
+		["sukiya", "QUEUE_SUKIYA"],
+		["nakau", "QUEUE_NAKAU"],
+		["michi-no-eki", "QUEUE_MICHI_NO_EKI"],
 	])("%s は専用の Queue binding を持つモジュールに解決される", (name, binding) => {
 		expect(chains.chainByName(name)?.queueBinding).toBe(binding);
 		expect(chains.queueName(name)).toBe(`ride-oasis-collect-${name}`);
 	});
 
-	it.each(["lawson", "seven-eleven"])("%s の shard を取得して raw に書く", async (name) => {
+	it.each(["lawson", "seven-eleven", "familymart", "ministop", "sukiya", "nakau", "michi-no-eki"])("%s の shard を取得して raw に書く", async (name) => {
 		const mod = chains.chainByName(name) as ChainModule;
 		vi.spyOn(mod, "fetchShard").mockResolvedValue({ stores: [{ store_id: "a", source_url: "u", payload: { x: 1 } }] });
 		const s = fakeSink();
@@ -142,5 +147,39 @@ describe("insertAll の分割", () => {
 		await sink.snapshots(rows);
 		expect(INSERT_CHUNK).toBe(500);
 		expect(sizes).toEqual([500, 500, 201]);
+	});
+
+	// ファミリーマートは 1 shard で約 1.6 万店になる。1 店の payload は、ファミリーマートで最大 1.6KB ほど、ミニストップで 3.7KB ほどになる
+	it("1 shard 16,167 行・1 行 4KB でも、1 回の insertAll は 10MB の上限を下回る", async () => {
+		const bodies: number[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (String(url).includes("oauth2")) return Response.json({ access_token: "t" });
+				bodies.push(new TextEncoder().encode(String(init?.body)).length);
+				return Response.json({});
+			}),
+		);
+		vi.spyOn(crypto.subtle, "importKey").mockResolvedValue({} as CryptoKey);
+		vi.spyOn(crypto.subtle, "sign").mockResolvedValue(new ArrayBuffer(8));
+		const { env } = fakeEnv();
+		(env as { GCP_SERVICE_ACCOUNT_KEY: string }).GCP_SERVICE_ACCOUNT_KEY = JSON.stringify({
+			client_email: "sa@x",
+			private_key: "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+		});
+		const sink = await openSink(env);
+		const payload_json = JSON.stringify({ name: "店".repeat(1300) });
+		const rows = Array.from({ length: 16167 }, (_, i) => ({
+			run_id: "20261129T160000Z",
+			chain: "familymart",
+			shard_key: "all",
+			store_id: String(i).padStart(5, "0"),
+			fetched_at: "2026-01-01T00:00:00Z",
+			source_url: "https://store.family.co.jp/api/points",
+			payload_json,
+		}));
+		await sink.snapshots(rows);
+		expect(bodies).toHaveLength(33);
+		expect(Math.max(...bodies)).toBeLessThan(10 * 1024 * 1024);
 	});
 });

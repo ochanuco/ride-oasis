@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ShardMessage } from "../src/chains/types.ts";
+import type { QueueBinding, ShardMessage } from "../src/chains/types.ts";
 import type { CollectorEnv } from "../src/env.ts";
 import type { RunRow, ShardResultRow, StoreSnapshotRow } from "../src/schema.ts";
 import type { Sink } from "../src/sink.ts";
@@ -35,6 +35,16 @@ export function fakeEnv(kv = fakeKv()) {
 	const sendBatch = vi.fn(async () => {});
 	const sendBatchLawson = vi.fn(async () => {});
 	const sendBatchSeven = vi.fn(async () => {});
+	const queues = {
+		QUEUE_DAILY_YAMAZAKI: sendBatch,
+		QUEUE_LAWSON: sendBatchLawson,
+		QUEUE_SEVEN_ELEVEN: sendBatchSeven,
+		QUEUE_FAMILYMART: vi.fn(async () => {}),
+		QUEUE_MINISTOP: vi.fn(async () => {}),
+		QUEUE_SUKIYA: vi.fn(async () => {}),
+		QUEUE_NAKAU: vi.fn(async () => {}),
+		QUEUE_MICHI_NO_EKI: vi.fn(async () => {}),
+	} satisfies Record<QueueBinding, unknown>;
 	const env = {
 		BQ_PROJECT_ID: "p",
 		BQ_LOCATION: "l",
@@ -46,11 +56,9 @@ export function fakeEnv(kv = fakeKv()) {
 		CF_ACCESS_CLIENT_ID: "cid",
 		CF_ACCESS_CLIENT_SECRET: "cs",
 		HALT: kv,
-		QUEUE_DAILY_YAMAZAKI: { sendBatch },
-		QUEUE_LAWSON: { sendBatch: sendBatchLawson },
-		QUEUE_SEVEN_ELEVEN: { sendBatch: sendBatchSeven },
+		...Object.fromEntries(Object.entries(queues).map(([binding, fn]) => [binding, { sendBatch: fn }])),
 	} as unknown as CollectorEnv;
-	return { env, kv, sendBatch, sendBatchLawson, sendBatchSeven };
+	return { env, kv, queues, sendBatch, sendBatchLawson, sendBatchSeven };
 }
 
 export function fakeMessage(body: ShardMessage) {
