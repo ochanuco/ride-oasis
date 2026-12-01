@@ -5,7 +5,7 @@ import type { CollectorEnv } from "./env.ts";
 import { planRun } from "./planner.ts";
 import { openSink } from "./sink.ts";
 
-export const PLANNER_CRON = "0 16 * * SUN";
+const PLANNER_CRON = "0 16 * * SUN";
 
 export default {
 	async scheduled(controller, env, _ctx): Promise<void> {
