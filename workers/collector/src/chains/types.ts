@@ -6,7 +6,7 @@ export type StoreRecord = { store_id: string; source_url: string; payload: unkno
 
 export type ShardContext = { fetch: PoliteFetch };
 
-export type QueueBinding = "QUEUE_DAILY_YAMAZAKI";
+export type QueueBinding = "QUEUE_DAILY_YAMAZAKI" | "QUEUE_LAWSON" | "QUEUE_SEVEN_ELEVEN";
 
 export type ChainModule = {
 	chain: string;

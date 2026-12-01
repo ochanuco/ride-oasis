@@ -10,22 +10,23 @@ export const DAILY_YAMAZAKI_CONFIG: AreamarkerConfig = {
 	referer: "https://www.areamarker.com/daily-yamazaki/top",
 };
 
-// M2 で有効にする。queueBinding は wrangler.jsonc に Queue を足すときに型へ加える
-export const LAWSON_CONFIG = {
+export const LAWSON_CONFIG: AreamarkerConfig = {
 	chain: "lawson",
+	queueBinding: "QUEUE_LAWSON",
 	host: "ss-api.areamarker.com",
 	corpId: "lawson",
 	referer: "https://www.areamarker.com/lawson/map",
-} as const;
+};
 
-export const SEVEN_ELEVEN_CONFIG = {
+export const SEVEN_ELEVEN_CONFIG: AreamarkerConfig = {
 	chain: "seven-eleven",
+	queueBinding: "QUEUE_SEVEN_ELEVEN",
 	host: "seven-eleven-ss-api.areamarker.com",
 	corpId: "711map",
 	referer: "https://seven-eleven.areamarker.com/711map/map/01",
-} as const;
+};
 
-export const ENABLED_CHAINS: ChainModule[] = [createAreamarkerChain(DAILY_YAMAZAKI_CONFIG)];
+export const ENABLED_CHAINS: ChainModule[] = [DAILY_YAMAZAKI_CONFIG, LAWSON_CONFIG, SEVEN_ELEVEN_CONFIG].map(createAreamarkerChain);
 
 export function chainByName(name: string): ChainModule | undefined {
 	return ENABLED_CHAINS.find((c) => c.chain === name);

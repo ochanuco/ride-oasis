@@ -83,6 +83,34 @@ describe("consumer", () => {
 	});
 });
 
+describe("チェーンの解決", () => {
+	it.each([
+		["daily-yamazaki", "QUEUE_DAILY_YAMAZAKI"],
+		["lawson", "QUEUE_LAWSON"],
+		["seven-eleven", "QUEUE_SEVEN_ELEVEN"],
+	])("%s は専用の Queue binding を持つモジュールに解決される", (name, binding) => {
+		expect(chains.chainByName(name)?.queueBinding).toBe(binding);
+		expect(chains.queueName(name)).toBe(`ride-oasis-collect-${name}`);
+	});
+
+	it.each(["lawson", "seven-eleven"])("%s の shard を取得して raw に書く", async (name) => {
+		const mod = chains.chainByName(name) as ChainModule;
+		vi.spyOn(mod, "fetchShard").mockResolvedValue({ stores: [{ store_id: "a", source_url: "u", payload: { x: 1 } }] });
+		const s = fakeSink();
+		const m = fakeMessage({ run_id: "r1", chain: name, shard_key: "13" });
+		await handleShard(fakeEnv().env, s.sink, m);
+		expect(s.snapshots[0]).toMatchObject({ chain: name, store_id: "a" });
+		expect(s.results[0]).toMatchObject({ chain: name, status: "succeeded" });
+		expect(m.ack).toHaveBeenCalled();
+	});
+
+	it.each(["lawson", "seven-eleven"])("%s の DLQ メッセージも failed として記録する", async (name) => {
+		const s = fakeSink();
+		await handleDlq(s.sink, fakeMessage({ run_id: "r1", chain: name, shard_key: "13" }));
+		expect(s.results[0]).toMatchObject({ chain: name, status: "failed" });
+	});
+});
+
 describe("insertAll の分割", () => {
 	it("1201 行は 500 / 500 / 201 行に分けて送る", async () => {
 		const sizes: number[] = [];

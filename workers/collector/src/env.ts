@@ -12,4 +12,6 @@ export type CollectorEnv = {
 	CF_ACCESS_CLIENT_SECRET: string;
 	HALT: KVNamespace;
 	QUEUE_DAILY_YAMAZAKI: Queue<ShardMessage>;
+	QUEUE_LAWSON: Queue<ShardMessage>;
+	QUEUE_SEVEN_ELEVEN: Queue<ShardMessage>;
 };
