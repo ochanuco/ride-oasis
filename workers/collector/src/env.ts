@@ -14,4 +14,9 @@ export type CollectorEnv = {
 	QUEUE_DAILY_YAMAZAKI: Queue<ShardMessage>;
 	QUEUE_LAWSON: Queue<ShardMessage>;
 	QUEUE_SEVEN_ELEVEN: Queue<ShardMessage>;
+	QUEUE_FAMILYMART: Queue<ShardMessage>;
+	QUEUE_MINISTOP: Queue<ShardMessage>;
+	QUEUE_SUKIYA: Queue<ShardMessage>;
+	QUEUE_NAKAU: Queue<ShardMessage>;
+	QUEUE_MICHI_NO_EKI: Queue<ShardMessage>;
 };

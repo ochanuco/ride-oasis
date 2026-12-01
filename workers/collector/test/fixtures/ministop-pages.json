@@ -1,0 +1,57 @@
+{
+ "page1": [
+  {
+   "id": 16177,
+   "storeId": 45799,
+   "nameKanji": "ミニストップ 十和田三本木店",
+   "storeCode": "0000002422",
+   "latitude": "40.60999580000000000000",
+   "longitude": "141.17334140000000000000",
+   "address": "青森県十和田市三本木本金崎１２４−１",
+   "zipCode": "034-0001",
+   "tel": "0176-23-8643",
+   "brand": {
+    "id": 2110,
+    "name": "ミニストップ",
+    "img": "https://images-external.admin.can-ly.com/canly-upload/companies/567/brandImages/bca548a8-864b-11f1-8980-0a58a9feac02.webp"
+   },
+   "openStatus": "IS_ALREADY_OPEN"
+  },
+  {
+   "id": 16278,
+   "storeId": 46033,
+   "nameKanji": "ミニストップ 十和田中央店",
+   "storeCode": "0000001631",
+   "latitude": "40.61293650000000000000",
+   "longitude": "141.21358450000000000000",
+   "address": "青森県十和田市稲生町１７−２１",
+   "zipCode": "034-0011",
+   "tel": "0176-22-2600",
+   "brand": {
+    "id": 2110,
+    "name": "ミニストップ",
+    "img": "https://images-external.admin.can-ly.com/canly-upload/companies/567/brandImages/bca548a8-864b-11f1-8980-0a58a9feac02.webp"
+   },
+   "openStatus": "IS_ALREADY_OPEN"
+  }
+ ],
+ "page2": [
+  {
+   "id": 17021,
+   "storeId": 47423,
+   "nameKanji": "ミニストップ 仙台北中山店",
+   "storeCode": "0000002083",
+   "latitude": "38.30942200000000000000",
+   "longitude": "140.81217510000000000000",
+   "address": "宮城県仙台市泉区南中山５丁目４−３５",
+   "zipCode": "981-3213",
+   "tel": "022-379-6744",
+   "brand": {
+    "id": 2110,
+    "name": "ミニストップ",
+    "img": "https://images-external.admin.can-ly.com/canly-upload/companies/567/brandImages/bca548a8-864b-11f1-8980-0a58a9feac02.webp"
+   },
+   "openStatus": "IS_ALREADY_OPEN"
+  }
+ ]
+}

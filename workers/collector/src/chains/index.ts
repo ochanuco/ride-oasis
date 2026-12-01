@@ -1,6 +1,11 @@
 import { createAreamarkerChain } from "./areamarker.ts";
 import type { AreamarkerConfig } from "./areamarker.ts";
+import { familymart } from "./familymart.ts";
+import { michiNoEki } from "./michinoeki.ts";
+import { ministop } from "./ministop.ts";
 import type { ChainModule } from "./types.ts";
+import { createZenshoChain } from "./zensho.ts";
+import type { ZenshoConfig } from "./zensho.ts";
 
 export const DAILY_YAMAZAKI_CONFIG: AreamarkerConfig = {
 	chain: "daily-yamazaki",
@@ -26,7 +31,17 @@ export const SEVEN_ELEVEN_CONFIG: AreamarkerConfig = {
 	referer: "https://seven-eleven.areamarker.com/711map/map/01",
 };
 
-export const ENABLED_CHAINS: ChainModule[] = [DAILY_YAMAZAKI_CONFIG, LAWSON_CONFIG, SEVEN_ELEVEN_CONFIG].map(createAreamarkerChain);
+export const SUKIYA_CONFIG: ZenshoConfig = { chain: "sukiya", queueBinding: "QUEUE_SUKIYA", origin: "https://maps.sukiya.jp" };
+
+export const NAKAU_CONFIG: ZenshoConfig = { chain: "nakau", queueBinding: "QUEUE_NAKAU", origin: "https://maps.nakau.co.jp" };
+
+export const ENABLED_CHAINS: ChainModule[] = [
+	...[DAILY_YAMAZAKI_CONFIG, LAWSON_CONFIG, SEVEN_ELEVEN_CONFIG].map(createAreamarkerChain),
+	familymart,
+	ministop,
+	...[SUKIYA_CONFIG, NAKAU_CONFIG].map(createZenshoChain),
+	michiNoEki,
+];
 
 export function chainByName(name: string): ChainModule | undefined {
 	return ENABLED_CHAINS.find((c) => c.chain === name);
