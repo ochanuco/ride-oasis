@@ -21,8 +21,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 for cmd in op curl jq python3; do
   command -v "$cmd" >/dev/null || { echo "error: $cmd が見つからない" >&2; exit 1; }
 done
-if ! op whoami >/dev/null 2>&1; then
-  echo "error: 1Password にサインインしていない（op signin）" >&2
+# デスクトップアプリ連携では、認証の済んでいない op whoami が失敗するので、認証を求めるコマンドで確かめる
+if ! op vault list >/dev/null 2>&1; then
+  echo "error: 1Password を使えない（デスクトップアプリの承認か op signin）" >&2
   exit 1
 fi
 
