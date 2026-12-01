@@ -22,9 +22,9 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			// 旧 rideoasis-supply-points とは別の DB。仮の id はデプロイ時に作った DB の id に置き換える
+			// 旧 rideoasis-supply-points とは別の DB
 			"database_name": "ride-oasis-supply-points",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "224bf207-7514-43bc-a7c0-1ed19bb4097b",
 			"migrations_dir": "migrations"
 		}
 	],
