@@ -127,6 +127,18 @@ pnpm run map:serve --db ./.local/rideoasis-map.db --port 8787
 3. ブラウザで `http://localhost:8787` を開き、GPX ファイルを選ぶ
 
 
+## 手動で回す
+
+パイプラインが安定するまで、2 つの Worker の cron は止めてあります。次のコマンドで scheduled ハンドラを 1 回ずつ起動します。
+
+- `scripts/run-manual.sh collect-plan`: collector の planner（毎週月曜 01:00 JST 相当）を動かします。
+- `scripts/run-manual.sh collect-close`: collector の締め処理（毎時 00 分相当）を動かします。
+- `scripts/run-manual.sh distribute`: distributor の同期（毎時相当）を動かします。
+
+実行には 1Password（`op signin`）と Cloudflare（`wrangler login`）のログインが必要です。スクリプトは `.github/deploy/*.env.op` の参照から secret を一時的な `.dev.vars` に書き出し、`wrangler dev --test-scheduled` を起動して scheduled を呼び、終了時に `.dev.vars` を消します。
+
+KV、D1、Queue の producer は本番へ remote binding で接続するため、実行結果は本番のデータに反映されます。Queue の consumer は本番にデプロイ済みの Worker が処理するので、手元では動きません。
+
 ## 注意事項
 
 - クローリング対象サイトの利用規約/robots を確認し、アクセス頻度を制限します。
