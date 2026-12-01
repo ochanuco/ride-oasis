@@ -1,0 +1,96 @@
+name: infra
+
+# infra/envs/prod（アプリ層の tofu）。PR では plan だけ。main への push では plan の後に apply する。
+# 消すもの（delete・replace）を含む apply だけ Environment production-approval で止める
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - infra/**
+      - workers/collector/schemas/**
+      - .github/workflows/infra.yml
+  push:
+    branches: [main]
+    paths:
+      - infra/**
+      - workers/collector/schemas/**
+      - .github/workflows/infra.yml
+
+permissions:
+  contents: read
+
+env:
+  # project number は ochanuco を作った後に決まる。chabatake の output ride_oasis_ci の workload_identity_provider の値に置き換える
+  WIF_PROVIDER: projects/417269806724/locations/global/workloadIdentityPools/github/providers/ride-oasis
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      destroys: ${{ steps.plan.outputs.destroys }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ride-oasis-plan@ochanuco.iam.gserviceaccount.com
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: opentofu
+      - id: plan
+        run: infra/scripts/plan.sh -lock=false
+
+  approve:
+    needs: plan
+    if: github.event_name != 'pull_request' && needs.plan.outputs.destroys == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-approval
+    steps:
+      - run: echo "approved destroying apply"
+
+  apply:
+    needs: [plan, approve]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      needs.plan.result == 'success' && needs.plan.outputs.changes == 'true' &&
+      (needs.approve.result == 'success' || needs.approve.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: infra-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ride-oasis-apply@ochanuco.iam.gserviceaccount.com
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: opentofu
+      # 承認の後に作り直した plan を、そのまま apply する。plan の job の後に消すものが増えていたら、承認なしでは流さない
+      - id: plan
+        run: infra/scripts/plan.sh
+      - env:
+          DESTROYS: ${{ steps.plan.outputs.destroys }}
+          APPROVED: ${{ needs.approve.result == 'success' }}
+        run: |
+          if [ "$DESTROYS" = true ] && [ "$APPROVED" != true ]; then
+            echo "::error::plan の後に消すものが増えた。承認を通すために infra を流し直す"
+            exit 1
+          fi
+          tofu -chdir=infra/envs/prod apply -input=false -no-color tfplan

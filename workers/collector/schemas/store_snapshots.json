@@ -1,0 +1,44 @@
+[
+  {
+    "name": "run_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "週1回の run を識別する"
+  },
+  {
+    "name": "chain",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "チェーンを識別する"
+  },
+  {
+    "name": "shard_key",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "店舗を取得した shard を示す"
+  },
+  {
+    "name": "store_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "取得元が店舗に付けている ID"
+  },
+  {
+    "name": "fetched_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "店舗を取得した時刻（取得日で partition）"
+  },
+  {
+    "name": "source_url",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "取得した URL"
+  },
+  {
+    "name": "payload_json",
+    "type": "JSON",
+    "mode": "REQUIRED",
+    "description": "取得元が返した1店舗分のデータ"
+  }
+]
