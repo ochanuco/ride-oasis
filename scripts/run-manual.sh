@@ -77,7 +77,7 @@ print(s.getsockname()[1])
 PY
 )"
 
-echo "wrangler dev を起動する（$worker、port $port、remote binding）"
+echo "wrangler dev を起動する（${worker}、port ${port}、remote binding）"
 (cd "$worker_dir" && CLOUDFLARE_API_TOKEN="$cf_token" ./node_modules/.bin/wrangler dev \
   --test-scheduled --port "$port" --ip 127.0.0.1) >"$log" 2>&1 &
 wrangler_pid=$!
@@ -102,13 +102,13 @@ if [ -z "$ready" ]; then
   exit 1
 fi
 
-echo "scheduled を起動する（cron: $cron）"
+echo "scheduled を起動する（cron: ${cron}）"
 encoded="$(jq -rn --arg c "$cron" '$c | @uri')"
 status=0
 body="$(curl -sS --max-time 900 -w '\n%{http_code}' \
   "http://127.0.0.1:$port/cdn-cgi/local/scheduled?cron=$encoded&format=json")" || status=$?
 if [ "$status" -ne 0 ]; then
-  echo "error: scheduled の呼び出しに失敗した（curl exit $status）。wrangler のログ:" >&2
+  echo "error: scheduled の呼び出しに失敗した（curl exit ${status}）。wrangler のログ:" >&2
   tail -n 30 "$log" >&2
   exit 1
 fi
@@ -116,7 +116,7 @@ http_code="${body##*$'\n'}"
 body="${body%$'\n'*}"
 printf '%s\n' "$body" | jq . 2>/dev/null || printf '%s\n' "$body"
 if [ "$http_code" != "200" ]; then
-  echo "error: HTTP $http_code。wrangler のログ:" >&2
+  echo "error: HTTP ${http_code}。wrangler のログ:" >&2
   tail -n 30 "$log" >&2
   exit 1
 fi
