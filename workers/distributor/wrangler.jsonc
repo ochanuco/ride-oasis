@@ -5,10 +5,7 @@
 	"compatibility_date": "2026-10-01",
 	"workers_dev": false,
 	"preview_urls": false,
-	"triggers": {
-		// 毎時、mart の mart_version と D1 側のバージョンを比べる
-		"crons": ["0 * * * *"]
-	},
+	// cron は止めてある。パイプラインが安定するまで scripts/run-manual.sh で手で起動する
 	"vars": {
 		"BQ_PROJECT_ID": "ochanuco",
 		"BQ_LOCATION": "asia-northeast1",
@@ -25,11 +22,13 @@
 			// 旧 rideoasis-supply-points とは別の DB
 			"database_name": "ride-oasis-supply-points",
 			"database_id": "224bf207-7514-43bc-a7c0-1ed19bb4097b",
-			"migrations_dir": "migrations"
+			"migrations_dir": "migrations",
+			// wrangler dev の手動実行で本番の D1 を読み書きする（deploy には影響しない）
+			"remote": true
 		}
 	],
 	"queues": {
-		"producers": [{ "binding": "QUEUE_DISTRIBUTE", "queue": "ride-oasis-distribute" }],
+		"producers": [{ "binding": "QUEUE_DISTRIBUTE", "queue": "ride-oasis-distribute", "remote": true }],
 		"consumers": [
 			{
 				"queue": "ride-oasis-distribute",

@@ -5,10 +5,7 @@
 	"compatibility_date": "2026-10-01",
 	"workers_dev": false,
 	"preview_urls": false,
-	"triggers": {
-		// 月曜 01:00 JST に planner（日曜 16:00 UTC。Cloudflare の cron は曜日の 0 を受け付けないので SUN と書く）、毎時 00 分に締め
-		"crons": ["0 16 * * SUN", "0 * * * *"]
-	},
+	// cron は止めてある。パイプラインが安定するまで scripts/run-manual.sh で手で起動する
 	// 再試行の待ち時間を除く 1 shard の処理は 1 回の起動で終わる
 	"limits": { "cpu_ms": 300000 },
 	"vars": {
@@ -25,11 +22,13 @@
 	"kv_namespaces": [
 		{
 			"binding": "HALT",
-			"id": "4619d3ff20874ee8b5889b50b5bf5812"
+			"id": "4619d3ff20874ee8b5889b50b5bf5812",
+			// wrangler dev の手動実行で本番の停止フラグを読む（deploy には影響しない）
+			"remote": true
 		}
 	],
 	"queues": {
-		"producers": [{ "binding": "QUEUE_DAILY_YAMAZAKI", "queue": "ride-oasis-collect-daily-yamazaki" }],
+		"producers": [{ "binding": "QUEUE_DAILY_YAMAZAKI", "queue": "ride-oasis-collect-daily-yamazaki", "remote": true }],
 		"consumers": [
 			{
 				"queue": "ride-oasis-collect-daily-yamazaki",
