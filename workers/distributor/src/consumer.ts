@@ -17,6 +17,14 @@ type MartRow = {
 	detail_url: string | null;
 	lat: number;
 	lng: number;
+	open_24h: boolean | null;
+	hours: { day: string; open: string; close: string }[] | null;
+	hours_note: string | null;
+	closure_note: string | null;
+	parking: boolean | null;
+	accessible_toilet: boolean | null;
+	atm: boolean | null;
+	eat_in: boolean | null;
 	status: string;
 	first_seen_at: string | null;
 	last_seen_at: string | null;
@@ -33,12 +41,35 @@ const COLUMNS = [
 	"detail_url",
 	"lat",
 	"lng",
+	"open_24h",
+	"hours",
+	"hours_note",
+	"closure_note",
+	"parking",
+	"accessible_toilet",
+	"atm",
+	"eat_in",
 	"status",
 	"first_seen_at",
 	"last_seen_at",
 	"closed_detected_at",
 	"mart_version",
 ] as const;
+
+const flag = (v: boolean | null) => (v === null ? null : v ? 1 : 0);
+
+// BigQuery のテーブルは NULL の配列を持てず、hours のない店舗は空の配列で届くので NULL に戻す
+function toD1(r: MartRow): Record<(typeof COLUMNS)[number], unknown> {
+	return {
+		...r,
+		open_24h: flag(r.open_24h),
+		hours: r.hours && r.hours.length > 0 ? JSON.stringify(r.hours) : null,
+		parking: flag(r.parking),
+		accessible_toilet: flag(r.accessible_toilet),
+		atm: flag(r.atm),
+		eat_in: flag(r.eat_in),
+	};
+}
 
 const UPSERT_SQL = `INSERT INTO supply_points (${COLUMNS.join(", ")}, sync_version)
 VALUES (${COLUMNS.map((_, i) => `?${i + 1}`).join(", ")}, ?${COLUMNS.length + 1})
@@ -79,7 +110,10 @@ export async function handleChunk(env: DistributorEnv, message: Message<Distribu
 		}
 
 		await env.DB.batch([
-			...rows.map((r) => env.DB.prepare(UPSERT_SQL).bind(...COLUMNS.map((c) => r[c]), version)),
+			...rows.map((r) => {
+				const d = toD1(r);
+				return env.DB.prepare(UPSERT_SQL).bind(...COLUMNS.map((c) => d[c]), version);
+			}),
 			env.DB.prepare("INSERT OR IGNORE INTO sync_chunks (version, chunk, done_at) VALUES (?1, ?2, ?3)").bind(version, chunk, new Date().toISOString()),
 		]);
 		await finalizeIfComplete(env, version);

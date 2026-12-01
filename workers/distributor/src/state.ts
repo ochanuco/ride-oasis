@@ -23,6 +23,6 @@ export async function doneChunks(db: D1Database, version: string): Promise<numbe
 	return results.map((r) => r.chunk);
 }
 
-export function martTable(env: Pick<DistributorEnv, "BQ_PROJECT_ID" | "BQ_MART_DATASET">): string {
-	return `\`${env.BQ_PROJECT_ID}.${env.BQ_MART_DATASET}.supply_points\``;
+export function martTable(env: Pick<DistributorEnv, "BQ_PROJECT_ID" | "BQ_MART_DATASET">, table = "supply_points"): string {
+	return `\`${env.BQ_PROJECT_ID}.${env.BQ_MART_DATASET}.${table}\``;
 }

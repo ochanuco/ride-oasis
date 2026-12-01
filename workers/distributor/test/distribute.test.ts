@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleChunk, handleDlq } from "../src/consumer.ts";
 import { runDistributeCron } from "../src/cron.ts";
 import { finalizeIfComplete } from "../src/finalize.ts";
-import { fakeEnv, fakeMessage, martRow, stubBigQuery } from "./helpers.ts";
+import { fakeEnv, fakeMessage, insertRow, martRow, stubBigQuery } from "./helpers.ts";
 
 vi.mock("../src/google.ts", () => ({ fetchGoogleAccessToken: async () => "token" }));
 
@@ -157,12 +157,7 @@ describe("consumer", () => {
 		const e = fakeEnv();
 		startV2(e);
 		e.sqlite.prepare("INSERT INTO sync_chunks VALUES ('v2', 0, 'x')").run();
-		for (let i = 0; i < 3; i++) {
-			const r = martRow(i, "v1");
-			e.sqlite
-				.prepare("INSERT INTO supply_points VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'v1')")
-				.run(...(Object.values(r) as never[]));
-		}
+		for (let i = 0; i < 3; i++) insertRow(e.sqlite, martRow(i, "v1"), "v1");
 		// 0 番は v2 でも残る店、1 と 2 は v2 で消える店
 		const bq = stubBigQuery(() => Array.from({ length: 500 }, (_, i) => JSON.stringify(martRow(i === 0 ? 0 : 1000 + i, "v2"))));
 		const m = fakeMessage({ version: "v2", chunk: 1 });
@@ -196,8 +191,7 @@ describe("finalize", () => {
 		const e = fakeEnv();
 		setMeta(e, { current_version: "v1", pending_version: "v3", pending_chunks: "2", pending_count: "2", pending_started_at: "x" });
 		e.sqlite.prepare("INSERT INTO sync_chunks VALUES ('v2', 0, 'x'), ('v3', 0, 'x')").run();
-		const r = martRow(0, "v3");
-		e.sqlite.prepare("INSERT INTO supply_points VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'v3')").run(...(Object.values(r) as never[]));
+		insertRow(e.sqlite, martRow(0, "v3"), "v3");
 		stubBigQuery(() => []);
 		expect(await finalizeIfComplete(e.env, "v2", NOW)).toBe(false);
 		expect(e.query("SELECT * FROM supply_points")).toHaveLength(1);
@@ -212,6 +206,104 @@ describe("finalize", () => {
 		await runDistributeCron(e.env, NOW);
 		expect(meta(e)).toEqual({ current_version: "v2" });
 		expect(e.sendBatch).not.toHaveBeenCalled();
+	});
+});
+
+describe("店舗の属性", () => {
+	const ATTRS = ["open_24h", "hours", "hours_note", "closure_note", "parking", "accessible_toilet", "atm", "eat_in"].join(", ");
+	const start = (e: ReturnType<typeof fakeEnv>, count: number) =>
+		setMeta(e, { current_version: "v1", pending_version: "v2", pending_chunks: "2", pending_count: String(count), pending_started_at: NOW.toISOString() });
+	const maxParams = (e: ReturnType<typeof fakeEnv>) => Math.max(...e.batches.flat().map((s) => s.params.length));
+
+	it("真偽値を 0/1 に直し、false と null を区別したまま入れ、hours は JSON 配列の文字列にする", async () => {
+		const e = fakeEnv();
+		start(e, 1002);
+		const full = {
+			...martRow(0, "v2"),
+			open_24h: false,
+			hours: [
+				{ day: "mon", open: "07:00", close: "25:00" },
+				{ day: "holiday", open: "08:00", close: "22:00" },
+			],
+			hours_note: "祝日は短縮営業\n詳しくは店舗へ",
+			closure_note: "12月31日は休業",
+			parking: true,
+			accessible_toilet: false,
+			atm: null,
+			eat_in: true,
+		};
+		stubBigQuery(() => [JSON.stringify(full), JSON.stringify(martRow(1, "v2"))]);
+		await handleChunk(e.env, fakeMessage({ version: "v2", chunk: 1 }));
+
+		expect(e.query(`SELECT ${ATTRS} FROM supply_points ORDER BY supply_point_id`)).toEqual([
+			{
+				open_24h: 0,
+				hours: JSON.stringify(full.hours),
+				hours_note: "祝日は短縮営業\n詳しくは店舗へ",
+				closure_note: "12月31日は休業",
+				parking: 1,
+				accessible_toilet: 0,
+				atm: null,
+				eat_in: 1,
+			},
+			// mart では hours のない店舗も空の配列になっている
+			{ open_24h: null, hours: null, hours_note: null, closure_note: null, parking: null, accessible_toilet: null, atm: null, eat_in: null },
+		]);
+		expect(maxParams(e)).toBeLessThanOrEqual(100);
+	});
+
+	it("mart で属性が null に変われば、前の版の値を残さず null で上書きする", async () => {
+		const e = fakeEnv();
+		start(e, 1001);
+		insertRow(e.sqlite, { ...martRow(0, "v1"), open_24h: true, atm: true, hours: [{ day: "daily", open: "06:00", close: "23:00" }], hours_note: "古い注記" }, "v1");
+		stubBigQuery(() => [JSON.stringify(martRow(0, "v2"))]);
+		await handleChunk(e.env, fakeMessage({ version: "v2", chunk: 1 }));
+		expect(e.query("SELECT open_24h, atm, hours, hours_note, sync_version FROM supply_points")).toEqual([
+			{ open_24h: null, atm: null, hours: null, hours_note: null, sync_version: "v2" },
+		]);
+	});
+
+	it("バージョンを進めるとき、chain_attributes を mart の内容にすべて置き換える", async () => {
+		const e = fakeEnv();
+		setMeta(e, { current_version: "v1", pending_version: "v2", pending_chunks: "1", pending_count: "1", pending_started_at: NOW.toISOString() });
+		e.sqlite.prepare("INSERT INTO sync_chunks VALUES ('v2', 0, 'x')").run();
+		e.sqlite.prepare("INSERT INTO chain_attributes VALUES ('lawson', 'atm', 1), ('seven-eleven', 'atm', 0)").run();
+		const attributes = [
+			{ chain: "seven-eleven", attribute: "atm", provided: true },
+			{ chain: "seven-eleven", attribute: "eat_in", provided: false },
+			{ chain: "michi-no-eki", attribute: "atm", provided: false },
+		];
+		const bq = stubBigQuery(() => [], attributes);
+
+		expect(await finalizeIfComplete(e.env, "v2", NOW)).toBe(true);
+		expect(bq.calls.some((c) => c.query.includes("`p.supply_points_mart.chain_attributes`"))).toBe(true);
+		expect(e.query("SELECT chain, attribute, provided FROM chain_attributes ORDER BY chain, attribute")).toEqual([
+			{ chain: "michi-no-eki", attribute: "atm", provided: 0 },
+			{ chain: "seven-eleven", attribute: "atm", provided: 1 },
+			{ chain: "seven-eleven", attribute: "eat_in", provided: 0 },
+		]);
+		expect(maxParams(e)).toBeLessThanOrEqual(100);
+	});
+
+	it("別の配布に切り替わった後に届いた終了処理は、chain_attributes も変えない", async () => {
+		const e = fakeEnv();
+		setMeta(e, { current_version: "v1", pending_version: "v3", pending_chunks: "1", pending_count: "1", pending_started_at: "x" });
+		e.sqlite.prepare("INSERT INTO sync_chunks VALUES ('v2', 0, 'x')").run();
+		e.sqlite.prepare("INSERT INTO chain_attributes VALUES ('lawson', 'atm', 1)").run();
+		stubBigQuery(() => []);
+		expect(await finalizeIfComplete(e.env, "v2", NOW)).toBe(false);
+		expect(e.query("SELECT chain, attribute, provided FROM chain_attributes")).toEqual([{ chain: "lawson", attribute: "atm", provided: 1 }]);
+	});
+
+	it("mart の chain_attributes が空なら、バージョンを進めずに失敗する", async () => {
+		const e = fakeEnv();
+		setMeta(e, { current_version: "v1", pending_version: "v2", pending_chunks: "1", pending_count: "1", pending_started_at: NOW.toISOString() });
+		e.sqlite.prepare("INSERT INTO sync_chunks VALUES ('v2', 0, 'x')").run();
+		e.sqlite.prepare("INSERT INTO chain_attributes VALUES ('lawson', 'atm', 1)").run();
+		stubBigQuery(() => [], []);
+		await expect(finalizeIfComplete(e.env, "v2", NOW)).rejects.toThrow(/chain_attributes/);
+		expect(meta(e)).toMatchObject({ current_version: "v1", pending_version: "v2" });
+		expect(e.query("SELECT * FROM chain_attributes")).toHaveLength(1);
 	});
 });
 
