@@ -15,11 +15,11 @@
 		"BQ_PROJECT_ID": "ochanuco",
 		"BQ_LOCATION": "asia-northeast1",
 		"BQ_RAW_DATASET": "stores_raw",
-		"BQ_OPS_DATASET": "stores_ops",
-		"GATUS_URL": "https://status.chanu.co"
+		"BQ_OPS_DATASET": "stores_ops"
 	},
 	// secrets（wrangler secret put。リポジトリには置かない）:
 	//   GCP_SERVICE_ACCOUNT_KEY   ingest SA の鍵 JSON
+	//   GATUS_URL                 Gatus の URL。internal なドメインなので、公開の repo には書かない
 	//   GATUS_TOKEN               Gatus external endpoint の push token
 	//   CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET   Gatus の手前の Access の service token
 	"kv_namespaces": [

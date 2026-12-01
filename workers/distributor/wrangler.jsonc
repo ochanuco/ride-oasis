@@ -12,11 +12,11 @@
 	"vars": {
 		"BQ_PROJECT_ID": "ochanuco",
 		"BQ_LOCATION": "asia-northeast1",
-		"BQ_MART_DATASET": "supply_points_mart",
-		"GATUS_URL": "https://status.chanu.co"
+		"BQ_MART_DATASET": "supply_points_mart"
 	},
 	// secrets（wrangler secret put。リポジトリには置かない）:
 	//   GCP_SERVICE_ACCOUNT_KEY   ingest SA の鍵 JSON
+	//   GATUS_URL                 Gatus の URL。internal なドメインなので、公開の repo には書かない
 	//   GATUS_TOKEN               Gatus external endpoint ride-oasis_distribute の push token（collect とは別の値）
 	//   CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET   Gatus の手前の Access の service token
 	"d1_databases": [
