@@ -18,28 +18,12 @@ preview_urls = true
 pattern = "oasis.ochanu.co"
 custom_domain = true
 
-# WASM router は ochanuco/cycling-router の GitHub Release から取得する。
-# deploy / dev の前に走り、vendor/wasm/ (Worker 用) と frontend/wasm/
-# (ブラウザ用) を揃える。どちらも git 管理外なので、この step が失敗したら
-# ビルドを止める必要がある (scripts/fetch_wasm.mjs は欠品時に exit 1)。
-[build]
-command = "pnpm run wasm:fetch"
-
 # Static frontend served straight from frontend/. The Worker only intercepts
 # the supply-point API; everything else falls through to the asset bundle.
 [assets]
 directory = "frontend"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-
-# Rust WASM router (vendor/wasm/bundler/router_wasm_bg.wasm).
-# Workers Builds (Cloudflare's CI) requires `[[rules]]` to bundle .wasm files
-# imported by JS as CompiledWasm modules. ローカル wrangler dev/deploy では
-# 暗黙に動くが、Workers Builds の bundler は明示が必要。
-[[rules]]
-type = "CompiledWasm"
-globs = ["**/*.wasm"]
-fallthrough = true
 
 # Production D1 binding. Run `wrangler d1 create rideoasis-supply-points` once
 # and paste the returned database_id below before the first deploy. Local
@@ -50,40 +34,8 @@ database_name = "rideoasis-supply-points"
 database_id = "d93cd527-2a12-4096-a519-cc0820008c88"
 migrations_dir = "cloudflare/migrations"
 
-# Cycling graph tiles for /api/route. The graph is split into ~5km cells
-# (lib/cycling/tile_partition.js, TILE_DEG=0.05) and stored as one NDJSON
-# per tile under the tiles/ prefix. Worker fetches just the tiles it needs.
-#
-# Full pipeline (run locally on a machine with ~8GB RAM):
-#   1. Download regional PBF, e.g. Kansai:
-#        curl -O https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf
-#   2. Extract cycling graph:
-#        node scripts/cycling_build_graph.js \
-#          --pbf kansai-latest.osm.pbf --out data/cycling
-#   3. Split into tiles:
-#        node scripts/cycling_tile_split.js --dir data/cycling
-#   4. Upload tiles + index to R2:
-#        for f in data/cycling/tiles/*.ndjson; do
-#          k=$(basename "$f" .ndjson)
-#          wrangler r2 object put "ride-oasis-cycling-graph/tiles/$k.ndjson" --file="$f"
-#        done
-#        wrangler r2 object put ride-oasis-cycling-graph/tile_index.json \
-#          --file=data/cycling/tile_index.json
-#
-# Until tiles are uploaded /api/route returns 503 with a clear message and
-# the frontend falls back to a straight line.
-[[r2_buckets]]
-binding = "GRAPH"
-bucket_name = "ride-oasis-cycling-graph"
-
 [observability]
 enabled = true
-
-# Bidirectional Dijkstra on the cycling tile graph can consume more than the
-# default 50ms CPU on dense urban tiles (Osaka/Kyoto). Workers Paid allows
-# up to 30s when opted-in via [limits].
-[limits]
-cpu_ms = 30000
 
 # 非本番ブランチからのプレビューには `wrangler versions upload` を使う
 # (pnpm run cf:preview)。同じ ride-oasis Worker に新しい version が

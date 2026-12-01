@@ -6,15 +6,17 @@
 
 - 目的は「補給地点DB」を BigQuery マートとして提供すること
 - 公式サイトの変更に追従しやすいよう、クロールは Codex + Playwright 前提
-- 住所正規化/座標付与は Cloud Run 側で実行し、Dataform は BQ 内完結
+- クロール、住所正規化、座標付与、BigQuery への upsert はローカルのスクリプトで実行し、Dataform は BQ 内完結
 - コア対象チェーンは 7-Eleven / Lawson / FamilyMart（拡張可能な設計）
 - 現在の実装済みクローラは 7-Eleven / Lawson / FamilyMart / Daily Yamazaki / 道の駅 / MINISTOP
 
 ## コンポーネント責務
 
-- Cloud Run: クロール、整形、正規化、`raw` へのロード
+- ローカルスクリプト: クロール、整形、正規化、`raw` へのロード。次の順に実行する
+  - `pnpm run crawl:all`
+  - `pnpm run geocode:all`
+  - `pnpm run publish:all`
 - Dataform: `raw` → `stg` → `mart` → `ops`
-- Terraform: Cloud Run / BQ / Scheduler / IAM / Artifact Registry / Secret Manager など
 
 ## 作業ルール
 
@@ -29,7 +31,7 @@
 
 ## 変更時のチェック
 
-- Cloud Run: 収集失敗時のリトライ/バックオフ、ログ、Upsert 安全性
+- クロール/ロードのスクリプト: 収集失敗時のリトライ/バックオフ、ログ、Upsert 安全性
 - Dataform: store_id 単位の最新化、`supply_point_id` の一意性
 - ops: 未解決件数や成功率の集計が維持されているか
 

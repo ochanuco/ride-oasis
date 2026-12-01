@@ -1,4 +1,4 @@
--- Cloud Run が投入する geocode 済み生テーブル（チェーン共通スキーマ）を宣言。
+-- ローカルの geocode:all / publish:all が投入する geocode 済み生テーブル（チェーン共通スキーマ）を宣言。
 config {
   type: "declaration",
   schema: "rideoasis_raw",

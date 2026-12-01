@@ -10,15 +10,9 @@ test-results/
 data/
 .local/
 .wrangler/
-# wrangler --dry-run のビルド出力 (worker.js / source map / wasm)
+# wrangler --dry-run のビルド出力 (worker.js / source map)
 .dryrun/
 cloudflare/seed.sql
-
-# WASM 成果物は ochanuco/cycling-router の GitHub Release から取得する。
-# wrangler.toml の [build] が scripts/fetch_wasm.mjs を呼んで配置するため、
-# リポジトリには含めない。
-vendor/wasm/
-frontend/wasm/
 
 # .claude is ignored by ~/.config/git/ignore — re-allow shared Claude Code config
 !.claude/
