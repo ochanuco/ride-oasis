@@ -150,7 +150,7 @@ resource "google_dataform_repository_release_config" "main" {
 
 # Collector の planner（月曜 01:00 JST）の 6 時間後
 resource "google_dataform_repository_workflow_config" "weekly" {
-  name           = "hourly"
+  name           = "weekly"
   region         = var.region
   repository     = google_dataform_repository.ride_oasis.name
   release_config = google_dataform_repository_release_config.main.id
