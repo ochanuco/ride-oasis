@@ -21,11 +21,11 @@
       <section class="mode-bar">
         <div class="mode-chips" role="radiogroup" aria-label="ルートの指定">
           <label class="mode-chip">
-            <input type="radio" name="source-mode" value="gpx" checked />
+            <input type="radio" name="source-mode" value="gpx" />
             <span>GPX</span>
           </label>
           <label class="mode-chip">
-            <input type="radio" name="source-mode" value="current" />
+            <input type="radio" name="source-mode" value="current" checked />
             <span>現在地</span>
           </label>
         </div>
@@ -135,17 +135,14 @@
           <div class="results-filters">
             <fieldset class="chains result-filters chain-filters">
               <legend>チェーン</legend>
-              <label><input type="checkbox" value="7eleven" checked /><span>7-Eleven</span></label>
+              <label><input type="checkbox" value="seven-eleven" checked /><span>7-Eleven</span></label>
               <label><input type="checkbox" value="lawson" checked /><span>Lawson</span></label>
               <label><input type="checkbox" value="familymart" checked /><span>FamilyMart</span></label>
-              <label><input type="checkbox" value="daily_yamazaki" checked /><span>Daily</span></label>
+              <label><input type="checkbox" value="daily-yamazaki" checked /><span>Daily</span></label>
               <label><input type="checkbox" value="ministop" checked /><span>MINISTOP</span></label>
-              <label><input type="checkbox" value="michi_no_eki" checked /><span>道の駅</span></label>
-            </fieldset>
-            <fieldset class="chains result-filters precision-filters">
-              <legend>位置の確かさ</legend>
-              <label><input type="checkbox" name="precision-filter" value="precise" checked /><span>正確</span></label>
-              <label><input type="checkbox" name="precision-filter" value="rough" checked /><span>あいまい</span></label>
+              <label><input type="checkbox" value="sukiya" checked /><span>すき家</span></label>
+              <label><input type="checkbox" value="nakau" checked /><span>なか卯</span></label>
+              <label><input type="checkbox" value="michi-no-eki" checked /><span>道の駅</span></label>
             </fieldset>
             <fieldset class="chains course-point-filters">
               <legend>コース点 (FIT/RWG)</legend>
@@ -167,6 +164,7 @@
     <script src="./fit.js"></script>
     <script src="./rwg.js"></script>
     <script src="./url_state.js"></script>
+    <script src="./maps_link.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

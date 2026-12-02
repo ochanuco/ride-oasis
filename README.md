@@ -108,13 +108,13 @@ pnpm run bq:upsert:geocoded \
 
 ## 使い方（補給地点マップ）
 
-`mart.rideoasis_supply_points` をローカル `sqlite` にエクスポートし、GPX 経路の近傍にある補給地点を OpenLayers で確認できます。
+`supply_points_mart.supply_points` をローカル `sqlite` にエクスポートし、GPX 経路の近傍にある補給地点を OpenLayers で確認できます。
 
 1. BigQuery からローカル DB を作る
 
 ```bash
 pnpm run export:map-db \
-  --project your-gcp-project \
+  --project ochanuco \
   --output ./.local/rideoasis-map.db
 ```
 

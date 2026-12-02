@@ -12,7 +12,6 @@ data/
 .wrangler/
 # wrangler --dry-run のビルド出力 (worker.js / source map)
 .dryrun/
-cloudflare/seed.sql
 
 # .claude is ignored by ~/.config/git/ignore — re-allow shared Claude Code config
 !.claude/

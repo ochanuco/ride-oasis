@@ -561,6 +561,13 @@ input[type="search"]::-webkit-search-cancel-button {
   font-size: 13px;
 }
 
+.popup-link {
+  align-self: flex-start;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .popup-description {
   font-size: 13px;
   line-height: 1.5;
