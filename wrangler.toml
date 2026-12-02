@@ -25,14 +25,12 @@ directory = "frontend"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
-# Production D1 binding. Run `wrangler d1 create rideoasis-supply-points` once
-# and paste the returned database_id below before the first deploy. Local
-# `wrangler dev --local` uses an in-memory copy.
+# 補給地点の D1。スキーマと中身は配布 Worker（workers/distributor）が持ち、
+# この Worker は読むだけ。migration は workers/distributor/migrations にある。
 [[d1_databases]]
 binding = "DB"
-database_name = "rideoasis-supply-points"
-database_id = "d93cd527-2a12-4096-a519-cc0820008c88"
-migrations_dir = "cloudflare/migrations"
+database_name = "ride-oasis-supply-points"
+database_id = "224bf207-7514-43bc-a7c0-1ed19bb4097b"
 
 [observability]
 enabled = true

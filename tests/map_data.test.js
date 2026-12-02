@@ -60,9 +60,24 @@ test('Map Data: supply point filters を既定値付きで解釈できる', () =
   const params = new URLSearchParams('bbox=139,35,140,36&chains=lawson,familymart');
   const filters = parseSupplyPointFilters(params);
   assert.equal(filters.chains.length, 2);
-  assert.equal(filters.minPointLevel, 8);
   assert.equal(filters.limit, 5000);
   assert.equal(filters.offset, 0);
+});
+
+test('Map Data: chains はハイフン入りの chain ID を受け付ける', () => {
+  const filters = parseSupplyPointFilters(new URLSearchParams('chains=seven-eleven,michi-no-eki,lawson'));
+  assert.deepEqual(filters.chains, ['seven-eleven', 'michi-no-eki', 'lawson']);
+});
+
+test('Map Data: chains の不正な値は例外を投げる', () => {
+  for (const bad of ['7eleven;drop', 'Seven-Eleven', '-lawson', 'lawson-', 'daily_yamazaki', 'a--b']) {
+    assert.throws(() => parseSupplyPointFilters(new URLSearchParams(`chains=${bad}`)), ValidationError, bad);
+  }
+});
+
+test('Map Data: min_point_level は受け取っても絞り込みに使わない', () => {
+  const filters = parseSupplyPointFilters(new URLSearchParams('min_point_level=3'));
+  assert.equal(Object.prototype.hasOwnProperty.call(filters, 'minPointLevel'), false);
 });
 
 test('Map Data: chains が空文字なら明示的な0件指定として扱う', () => {
@@ -71,7 +86,6 @@ test('Map Data: chains が空文字なら明示的な0件指定として扱う',
   const { sql } = buildSupplyPointsQuery({
     bbox: null,
     chains: filters.chains,
-    minPointLevel: 8,
     limit: 100,
     offset: 0
   });
@@ -129,11 +143,9 @@ test('Map Data: SQLite upsert で同一 supply_point_id を更新できる', () 
       name: '旧店舗',
       lat: 35.0,
       lng: 139.0,
-      address_norm: '東京都',
-      geocode_level: 3,
-      geocode_point_level: 8,
-      source_url: 'https://example.com/old',
-      updated_at: '2026-03-19T00:00:00Z'
+      address: '東京都',
+      detail_url: 'https://example.com/old',
+      status: 'open'
     })
   );
   statement.run(
@@ -144,34 +156,33 @@ test('Map Data: SQLite upsert で同一 supply_point_id を更新できる', () 
       name: '新店舗',
       lat: 35.1,
       lng: 139.1,
-      address_norm: '東京都千代田区',
-      geocode_level: 8,
-      geocode_point_level: 8,
-      source_url: 'https://example.com/new',
-      updated_at: '2026-03-20T00:00:00Z'
+      address: '東京都千代田区',
+      detail_url: 'https://example.com/new',
+      status: 'closed'
     })
   );
 
-  const row = database.prepare('SELECT name, lat, lng, source_url FROM supply_points WHERE supply_point_id = ?').get('lawson:1');
+  const row = database.prepare('SELECT name, lat, lng, detail_url, status FROM supply_points WHERE supply_point_id = ?').get('lawson:1');
   assert.equal(row.name, '新店舗');
   assert.equal(row.lat, 35.1);
   assert.equal(row.lng, 139.1);
-  assert.equal(row.source_url, 'https://example.com/new');
+  assert.equal(row.detail_url, 'https://example.com/new');
+  assert.equal(row.status, 'closed');
   database.close();
 });
 
-test('Map Data: API query が bbox と chain と point_level を反映する', () => {
+test('Map Data: API query が bbox と chain を反映し、営業中の店舗だけに絞る', () => {
   const { sql, params } = buildSupplyPointsQuery({
     bbox: { minLng: 139, minLat: 35, maxLng: 140, maxLat: 36 },
     chains: ['lawson', 'familymart'],
-    minPointLevel: 8,
     limit: 123,
     offset: 456
   });
 
   assert.match(sql, /lng BETWEEN :minLng AND :maxLng/);
   assert.match(sql, /chain IN \(:chain0, :chain1\)/);
-  assert.match(sql, /geocode_point_level >= :minPointLevel/);
+  assert.match(sql, /status = 'open'/);
+  assert.equal(sql.includes('geocode_point_level'), false);
   assert.equal(params.limit, 123);
   assert.equal(params.offset, 456);
   assert.equal(params.chain0, 'lawson');
@@ -186,11 +197,9 @@ test('Map Data: GeoJSON FeatureCollection を生成できる', () => {
       name: 'FM',
       lat: 35.1,
       lng: 139.2,
-      address_norm: '東京都',
-      geocode_level: 8,
-      geocode_point_level: 8,
-      source_url: null,
-      updated_at: '2026-03-19T00:00:00Z'
+      address: '東京都',
+      detail_url: null,
+      status: 'open'
     }
   ]);
 
@@ -208,11 +217,9 @@ test('Map Data: frontend 未使用の列は properties から落とす (payload 
       name: 'L',
       lat: 35.0,
       lng: 139.0,
-      address_norm: '東京都',
-      geocode_level: 3,
-      geocode_point_level: 8,
-      source_url: 'https://example.com',
-      updated_at: '2026-04-01T00:00:00Z'
+      address: '東京都',
+      detail_url: 'https://example.com',
+      status: 'open'
     }
   ]);
   const props = collection.features[0].properties;
@@ -220,35 +227,29 @@ test('Map Data: frontend 未使用の列は properties から落とす (payload 
   assert.equal(props.supply_point_id, 'lawson:1');
   assert.equal(props.chain, 'lawson');
   assert.equal(props.name, 'L');
-  assert.equal(props.address_norm, '東京都');
-  assert.equal(props.geocode_point_level, 8);
+  assert.equal(props.address, '東京都');
   // 落とされる列
-  assert.equal(Object.prototype.hasOwnProperty.call(props, 'source_url'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(props, 'detail_url'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(props, 'store_id'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(props, 'updated_at'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(props, 'geocode_level'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(props, 'status'), false);
 });
 
 test('Map Data: SELECT に不要列が含まれない', () => {
   const { sql } = buildSupplyPointsQuery({
     bbox: { minLng: 139, minLat: 35, maxLng: 140, maxLat: 36 },
     chains: null,
-    minPointLevel: 8,
     limit: 100,
     offset: 0
   });
   // 落とした列が SELECT に出ない
-  assert.equal(sql.includes('source_url'), false);
-  assert.equal(sql.includes('updated_at'), false);
+  assert.equal(/SELECT[^F]*detail_url/.test(sql), false);
   assert.equal(/SELECT[^F]*store_id/.test(sql), false);
-  assert.equal(/SELECT[^F]*geocode_level[^_]/.test(sql), false);
 });
 
 test('Map Data: ORDER BY は単一 PRIMARY KEY のみ (LIMIT/OFFSET ページング安定)', () => {
   const { sql } = buildSupplyPointsQuery({
     bbox: { minLng: 139, minLat: 35, maxLng: 140, maxLat: 36 },
     chains: null,
-    minPointLevel: 8,
     limit: 100,
     offset: 0
   });

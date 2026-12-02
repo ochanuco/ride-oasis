@@ -1,7 +1,5 @@
 const API_BASE = window.RIDEOASIS_API_BASE || '/api';
 
-const PRECISE_POINT_LEVEL = 8;
-const DEFAULT_MIN_POINT_LEVEL = 3;
 const DISTANCE_OPTIONS = [100, 250, 500, 1000, 2000, 5000, 10000];
 const FOLLOW_MIN_REFRESH_INTERVAL_MS = 30000;
 const FOLLOW_FORWARD_HALF_CONE_DEG = 90;
@@ -241,18 +239,6 @@ function selectedResultChains() {
   );
 }
 
-/** Returns the active precision filters for result narrowing. */
-function selectedPrecisionFilters() {
-  return new Set(
-    Array.from(document.querySelectorAll('input[name="precision-filter"]:checked')).map((input) => input.value)
-  );
-}
-
-/** Maps point level to a UI-friendly precision label. */
-function precisionLabel(pointLevel) {
-  return Number(pointLevel) >= PRECISE_POINT_LEVEL ? '正確' : 'あいまい';
-}
-
 /** Updates the top-right status badge. */
 function setStatus(message) {
   elements.status.textContent = message;
@@ -324,11 +310,11 @@ function buildPointList(points) {
 
     const meta = document.createElement('span');
     meta.className = 'meta';
-    meta.textContent = `${Math.round(props.route_distance_m)}m ・ ${precisionLabel(props.geocode_point_level)}`;
+    meta.textContent = `${Math.round(props.route_distance_m)}m`;
 
     const address = document.createElement('span');
     address.className = 'address';
-    address.textContent = props.address_norm || '-';
+    address.textContent = props.address || '-';
 
     item.append(chain, title, meta, address);
     elements.pointList.appendChild(item);
@@ -340,7 +326,7 @@ function buildPopupHtml(props) {
   return [
     `<div class="popup-chain">${escapeHtml(props.chain)}</div>`,
     `<div class="popup-title">${escapeHtml(props.name)}</div>`,
-    `<div class="popup-distance">${Math.round(props.route_distance_m)}m ・ ${escapeHtml(precisionLabel(props.geocode_point_level))}</div>`
+    `<div class="popup-distance">${Math.round(props.route_distance_m)}m</div>`
   ].join('');
 }
 
@@ -497,7 +483,7 @@ function exportGpx() {
     if (cumKm !== null) descParts.push(`累計 ${cumKm}km`);
     if (sideLabel) descParts.push(`${sideLabel}側`);
     if (proj) descParts.push(`離れ ${Math.round(proj.perpMeters)}m`);
-    if (props.address_norm) descParts.push(props.address_norm);
+    if (props.address) descParts.push(props.address);
     return {
       lat,
       lon,
@@ -1203,7 +1189,7 @@ function setHoverCumulativeMeters(meters, sourceKind) {
 function buildOasisHoverHtml(props) {
   if (!props) return '';
   const distance = Number.isFinite(props.route_distance_m)
-    ? `<div class="hover-tip-meta">${Math.round(props.route_distance_m)}m ・ ${escapeHtml(precisionLabel(props.geocode_point_level))}</div>`
+    ? `<div class="hover-tip-meta">${Math.round(props.route_distance_m)}m</div>`
     : '';
   return [
     `<div class="hover-tip-chain">${escapeHtml(props.chain || '')}</div>`,
@@ -1603,7 +1589,6 @@ async function fetchCandidatePoints(routeSnapshot, distanceMeters, signal) {
     if (bbox) {
       params.set('bbox', bbox.join(','));
     }
-    params.set('min_point_level', String(DEFAULT_MIN_POINT_LEVEL));
     params.set('limit', String(API_PAGE_LIMIT));
     params.set('offset', String(offset));
 
@@ -1665,19 +1650,12 @@ function filterMatchedPoints(featureCollection, routeSnapshot, distanceMeters) {
     .sort((a, b) => a.properties.route_distance_m - b.properties.route_distance_m);
 }
 
-/** Applies result-screen chain and precision filters without requerying the API. */
+/** Applies the result-screen chain filter without requerying the API. */
 function applyResultFilters() {
   const chains = new Set(selectedResultChains());
-  const precisionFilters = selectedPrecisionFilters();
   const activeId = activeSupplyPointId;
   const previewId = previewSupplyPointId;
-  filteredPoints = allMatchedPoints.filter((feature) => {
-    const chainMatched = chains.has(feature.properties.chain);
-    const precisionMatched = precisionFilters.has(
-      Number(feature.properties.geocode_point_level) >= PRECISE_POINT_LEVEL ? 'precise' : 'rough'
-    );
-    return chainMatched && precisionMatched;
-  });
+  filteredPoints = allMatchedPoints.filter((feature) => chains.has(feature.properties.chain));
   const visibleIds = new Set(filteredPoints.map((feature) => supplyPointKey(feature.properties.supply_point_id)));
   if (activeId && !visibleIds.has(activeId)) {
     activeSupplyPointId = null;
@@ -2009,25 +1987,21 @@ async function handleFollowToggle() {
   }
 }
 
-/** Reads the currently checked filter inputs into the {chains, precision, cptypes} state shape. */
+/** Reads the currently checked filter inputs into the {chains, cptypes} state shape. */
 function readFilterStateForUrl() {
   const allChainInputs = Array.from(document.querySelectorAll('.chain-filters input[type="checkbox"]'));
   const checkedChains = allChainInputs.filter((input) => input.checked).map((input) => input.value);
-  const allPrecisionInputs = Array.from(document.querySelectorAll('input[name="precision-filter"]'));
-  const checkedPrecisions = allPrecisionInputs.filter((input) => input.checked).map((input) => input.value);
   const cptypesInputs = elements.coursePointTypes
     ? Array.from(elements.coursePointTypes.querySelectorAll('input[type="checkbox"]'))
     : [];
   const checkedCptypes = cptypesInputs.filter((input) => input.checked).map((input) => input.value);
 
   const chainsAllOn = checkedChains.length === allChainInputs.length;
-  const precisionAllOn = checkedPrecisions.length === allPrecisionInputs.length;
   const cptypesAllOn = cptypesInputs.length === 0 || checkedCptypes.length === cptypesInputs.length;
   const cpMaster = elements.showCoursePoints ? elements.showCoursePoints.checked : true;
 
   return {
     chains: chainsAllOn ? null : checkedChains,
-    precision: precisionAllOn ? null : checkedPrecisions,
     cp: cpMaster ? null : false,
     cptypes: cptypesInputs.length === 0 || cptypesAllOn ? null : checkedCptypes
   };
@@ -2056,12 +2030,6 @@ function applyUrlStateOnInit() {
   if (Array.isArray(state.chains)) {
     const allow = new Set(state.chains);
     for (const input of document.querySelectorAll('.chain-filters input[type="checkbox"]')) {
-      input.checked = allow.has(input.value);
-    }
-  }
-  if (Array.isArray(state.precision)) {
-    const allow = new Set(state.precision);
-    for (const input of document.querySelectorAll('input[name="precision-filter"]')) {
       input.checked = allow.has(input.value);
     }
   }

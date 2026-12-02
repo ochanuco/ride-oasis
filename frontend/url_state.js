@@ -9,8 +9,14 @@
 
   // Keys we know how to round-trip in the URL. Everything else is left as-is so
   // we don't clobber unrelated query strings (e.g., ?utm_source=...).
+  // `precision` は位置の確かさの絞り込みを外したあとも、共有済みの URL から読み捨てるために残す。
   const KEYS = ['rwg', 'chains', 'precision', 'cp', 'cptypes'];
-  const VALID_PRECISION = new Set(['precise', 'rough']);
+  // 共有済みの URL に残る旧データの chain ID を、いまの ID に読み替える
+  const LEGACY_CHAIN_IDS = {
+    '7eleven': 'seven-eleven',
+    daily_yamazaki: 'daily-yamazaki',
+    michi_no_eki: 'michi-no-eki'
+  };
 
   /** Splits a comma-separated string into a deduplicated, trimmed array. */
   function splitList(value) {
@@ -30,7 +36,7 @@
    * Parses a URL search string (or URLSearchParams) into our app state shape.
    * Unknown keys are kept in `extra` so they can be re-emitted untouched.
    * `rwg` is `null` when absent or not a positive integer.
-   * The list-typed fields (`chains`, `precision`, `cptypes`) are `null` when
+   * The list-typed fields (`chains`, `cptypes`) are `null` when
    * the param is absent (= default = all enabled), or an array (possibly empty)
    * when the param is present.
    */
@@ -46,9 +52,8 @@
       if (Number.isFinite(parsed) && parsed > 0) rwg = parsed;
     }
 
-    const chains = params.has('chains') ? splitList(params.get('chains')) : null;
-    const precision = params.has('precision')
-      ? splitList(params.get('precision')).filter((p) => VALID_PRECISION.has(p))
+    const chains = params.has('chains')
+      ? splitList(splitList(params.get('chains')).map((c) => LEGACY_CHAIN_IDS[c] || c).join(','))
       : null;
     const cp = params.has('cp') ? params.get('cp') !== '0' : null;
     const cptypes = params.has('cptypes') ? splitList(params.get('cptypes')) : null;
@@ -58,7 +63,7 @@
       if (!KEYS.includes(key)) extra.append(key, value);
     }
 
-    return { rwg, chains, precision, cp, cptypes, extra };
+    return { rwg, chains, cp, cptypes, extra };
   }
 
   /**
@@ -74,9 +79,6 @@
       }
       if (Array.isArray(state.chains)) {
         params.set('chains', state.chains.join(','));
-      }
-      if (Array.isArray(state.precision)) {
-        params.set('precision', state.precision.join(','));
       }
       if (state.cp === false) {
         // The default (cp = on) is omitted; only the off case is encoded.

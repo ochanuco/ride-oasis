@@ -81,7 +81,7 @@
         `<td class="${sideClass}">${sideLabel}</td>`,
         `<td class="num">${Math.round(row.proj.perpMeters)}</td>`,
         `<td><span class="chain-badge">${escapeHtml(props.chain || '')}</span><span class="store-name">${escapeHtml(props.name || '-')}</span></td>`,
-        `<td>${escapeHtml(props.address_norm || '-')}</td>`
+        `<td>${escapeHtml(props.address || '-')}</td>`
       ].join('')
     };
   }
