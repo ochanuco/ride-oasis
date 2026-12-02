@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 使い方: scripts/run-manual.sh <collect-plan|collect-close|distribute>
-# cron を止めている間、scheduled ハンドラを手で 1 回起動する。
+# cron を待たずに、scheduled ハンドラを手で 1 回起動する（失敗した回の流し直しなど）。
 # 1Password と Cloudflare にログイン済みであること（op signin / wrangler login）。
 # 本番の KV / D1 / Queue に remote binding で接続するので、実行は本番データに作用する。
 set -euo pipefail
@@ -11,7 +11,7 @@ usage() {
 }
 
 case "${1:-}" in
-  collect-plan) worker=collector; env_file=collector.env.op; cron="0 16 * * SUN" ;;
+  collect-plan) worker=collector; env_file=collector.env.op; cron="0 16 * * TUE" ;;
   collect-close) worker=collector; env_file=collector.env.op; cron="0 * * * *" ;;
   distribute) worker=distributor; env_file=distributor.env.op; cron="0 * * * *" ;;
   *) usage ;;

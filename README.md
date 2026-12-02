@@ -129,9 +129,9 @@ pnpm run map:serve --db ./.local/rideoasis-map.db --port 8787
 
 ## 手動で回す
 
-パイプラインが安定するまで、2 つの Worker の cron は止めてあります。次のコマンドで scheduled ハンドラを 1 回ずつ起動します。
+収集は毎週水曜 01:00 JST に始まり、同じ朝 07:00 に Dataform が mart を作り、毎時の配布で D1 に入ります。失敗した回を流し直すときは、次のコマンドで scheduled ハンドラを 1 回ずつ起動します。
 
-- `scripts/run-manual.sh collect-plan`: collector の planner（毎週月曜 01:00 JST 相当）を動かします。
+- `scripts/run-manual.sh collect-plan`: collector の planner（毎週水曜 01:00 JST 相当）を動かします。
 - `scripts/run-manual.sh collect-close`: collector の締め処理（毎時 00 分相当）を動かします。
 - `scripts/run-manual.sh distribute`: distributor の同期（毎時相当）を動かします。
 

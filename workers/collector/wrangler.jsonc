@@ -5,7 +5,10 @@
 	"compatibility_date": "2026-10-01",
 	"workers_dev": false,
 	"preview_urls": false,
-	// cron は止めてある。パイプラインが安定するまで scripts/run-manual.sh で手で起動する
+	"triggers": {
+		// 水曜 01:00 JST に planner（火曜 16:00 UTC。Cloudflare の cron は曜日の 0 を受け付けないので曜日は名前で書く）、毎時 00 分に締め
+		"crons": ["0 16 * * TUE", "0 * * * *"]
+	},
 	// 再試行の待ち時間を除く 1 shard の処理は 1 回の起動で終わる
 	"limits": { "cpu_ms": 300000 },
 	"vars": {

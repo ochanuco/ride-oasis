@@ -144,17 +144,17 @@ resource "google_dataform_repository_release_config" "main" {
   repository    = google_dataform_repository.ride_oasis.name
   git_commitish = "main"
   # workflow config の起動前に最新の main を compile しておく
-  cron_schedule = "50 6 * * 1"
+  cron_schedule = "50 6 * * 3"
   time_zone     = "Asia/Tokyo"
 }
 
-# Collector の planner（月曜 01:00 JST）の 6 時間後
+# Collector の planner（水曜 01:00 JST）の 6 時間後
 resource "google_dataform_repository_workflow_config" "weekly" {
   name           = "weekly"
   region         = var.region
   repository     = google_dataform_repository.ride_oasis.name
   release_config = google_dataform_repository_release_config.main.id
-  cron_schedule  = "0 7 * * 1"
+  cron_schedule  = "0 7 * * 3"
   time_zone      = "Asia/Tokyo"
 
   invocation_config {
