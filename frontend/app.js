@@ -322,11 +322,13 @@ function buildPointList(points) {
 }
 
 /** Builds the popup HTML for a selected supply point. */
-function buildPopupHtml(props) {
+function buildPopupHtml(props, lonLat) {
+  const mapsUrl = window.MapsLink.googleMapsUrl(props, lonLat);
   return [
     `<div class="popup-chain">${escapeHtml(props.chain)}</div>`,
     `<div class="popup-title">${escapeHtml(props.name)}</div>`,
-    `<div class="popup-distance">${Math.round(props.route_distance_m)}m</div>`
+    `<div class="popup-distance">${Math.round(props.route_distance_m)}m</div>`,
+    `<a class="popup-link" href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer">Google Maps で開く</a>`
   ].join('');
 }
 
@@ -373,8 +375,9 @@ function syncPointListSelection() {
 
 /** Opens the popup for one rendered feature. */
 function openPopupForFeature(feature) {
-  popupOverlay.setPosition(feature.getGeometry().getCoordinates());
-  elements.popupBody.innerHTML = buildPopupHtml(feature.get('properties'));
+  const coordinates = feature.getGeometry().getCoordinates();
+  popupOverlay.setPosition(coordinates);
+  elements.popupBody.innerHTML = buildPopupHtml(feature.get('properties'), ol.proj.toLonLat(coordinates));
   elements.popup.hidden = false;
   activePopupKind = 'supply';
 }
