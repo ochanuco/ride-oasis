@@ -211,7 +211,7 @@ let followLastRefreshAt = 0;
 
 /** Returns the currently selected route source mode. */
 function selectedSourceMode() {
-  return document.querySelector('input[name="source-mode"]:checked')?.value || 'gpx';
+  return document.querySelector('input[name="source-mode"]:checked')?.value || 'current';
 }
 
 /** Formats a distance for compact UI labels. */
@@ -2045,6 +2045,12 @@ function applyUrlStateOnInit() {
   }
 
   if (Number.isFinite(state.rwg) && state.rwg > 0 && elements.rwgUrl) {
+    // 既定は現在地のモード。ルート付きの URL で開いたときだけ GPX のモードにする
+    const gpxRadio = document.querySelector('input[name="source-mode"][value="gpx"]');
+    if (gpxRadio) {
+      gpxRadio.checked = true;
+      syncSourceModeUi();
+    }
     elements.rwgUrl.value = String(state.rwg);
     handleRwgFetch();
   }
