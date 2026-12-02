@@ -12,14 +12,21 @@ function queryOf(url) {
 
 test('MapsLink: 支店名だけの店名にはチェーン名を足し、住所を続ける', () => {
   const url = googleMapsUrl({ chain: 'seven-eleven', name: '豊洲', address: '江東区豊洲４－６－１' }, [139.79, 35.65]);
-  assert.equal(queryOf(url), 'セブンイレブン 豊洲 江東区豊洲４－６－１');
+  assert.equal(queryOf(url), 'セブンイレブン 豊洲店 江東区豊洲4-6-1');
+});
+
+test('MapsLink: Lawson は店名に「店」を足し、全角の数字を半角にする', () => {
+  const url = googleMapsUrl({ chain: 'lawson', name: '枚方南船橋二丁目', address: '大阪府枚方市南船橋２-１２-２０' }, null);
+  assert.equal(queryOf(url), 'ローソン 枚方南船橋二丁目店 大阪府枚方市南船橋2-12-20');
+  const already = googleMapsUrl({ chain: 'lawson', name: '駅前店', address: null }, null);
+  assert.equal(queryOf(already), 'ローソン 駅前店');
 });
 
 test('MapsLink: 店名にチェーン名が入っていれば足さない', () => {
   const url = googleMapsUrl({ chain: 'ministop', name: 'ミニストップ 上池袋店', address: '東京都豊島区' }, null);
   assert.equal(queryOf(url), 'ミニストップ 上池袋店 東京都豊島区');
   const daily = googleMapsUrl({ chain: 'daily-yamazaki', name: 'デイリ－ヤマザキ蕨北店', address: null }, [139.68, 35.83]);
-  assert.equal(queryOf(daily), 'デイリ－ヤマザキ蕨北店 35.83,139.68');
+  assert.equal(queryOf(daily), 'デイリ-ヤマザキ蕨北店 35.83,139.68');
 });
 
 test('MapsLink: 住所がなければ座標（緯度,経度）で引く', () => {
