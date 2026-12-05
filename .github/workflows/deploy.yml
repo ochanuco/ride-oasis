@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   plan:
-    uses: ochanuco/.github/.github/workflows/deploy-plan.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    uses: ochanuco/.github/.github/workflows/deploy-plan.yml@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
     permissions:
       contents: read
       actions: read
@@ -34,7 +34,7 @@ jobs:
         cloudflare/migrations/=D1 migration を含む。`pnpm run cf:migrate:remote` を手で実行する
   deploy:
     needs: plan
-    uses: ochanuco/.github/.github/workflows/deploy.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    uses: ochanuco/.github/.github/workflows/deploy.yml@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
     with:
       ref: ${{ needs.plan.outputs.sha }}
       approval-environment: ${{ needs.plan.outputs.approval-environment }}
@@ -44,7 +44,7 @@ jobs:
   # 同じ concurrency group の待ちは 1 件しか残らないので、Worker は直列につなぐ
   deploy-collector:
     needs: [plan, deploy]
-    uses: ochanuco/.github/.github/workflows/deploy.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    uses: ochanuco/.github/.github/workflows/deploy.yml@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
     with:
       ref: ${{ needs.plan.outputs.sha }}
       approval-environment: ${{ needs.plan.outputs.approval-environment }}
@@ -53,7 +53,7 @@ jobs:
     secrets: inherit
   deploy-distributor:
     needs: [plan, deploy-collector]
-    uses: ochanuco/.github/.github/workflows/deploy.yml@ddb8e656d5e975d255c122b0090df4efcb7a5cae # v1.8.0
+    uses: ochanuco/.github/.github/workflows/deploy.yml@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
     with:
       ref: ${{ needs.plan.outputs.sha }}
       approval-environment: ${{ needs.plan.outputs.approval-environment }}
