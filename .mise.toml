@@ -16,4 +16,4 @@
 node = "26.13.1"
 
 # === Infrastructure ===
-opentofu = "1.13.9"
+opentofu = "1.13.10"
