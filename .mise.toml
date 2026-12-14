@@ -13,7 +13,7 @@
 
 [tools]
 # === JavaScript / TypeScript ===
-node = "26.13.1"
+node = "26.14.0"
 
 # === Infrastructure ===
-opentofu = "1.13.10"
+opentofu = "1.13.11"

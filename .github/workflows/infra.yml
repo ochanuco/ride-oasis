@@ -41,7 +41,7 @@ jobs:
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ride-oasis-plan@ochanuco.iam.gserviceaccount.com
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: opentofu
       - id: plan
@@ -79,7 +79,7 @@ jobs:
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ride-oasis-apply@ochanuco.iam.gserviceaccount.com
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: opentofu
       # 承認の後に作り直した plan を、そのまま apply する。plan の job の後に消すものが増えていたら、承認なしでは流さない
